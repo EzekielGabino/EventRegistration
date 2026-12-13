@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Register - Event Registration</title>
+  <link rel="stylesheet" href="/stylesheets/style.css" />
+</head>
+<body>
+  <%- include('partials/navbar') %>
+  <main class="main narrow">
+    <h1>Register</h1>
+    <p id="msg" class="msg" hidden></p>
+    <form id="registerForm">
+      <label>
+        Name
+        <input type="text" name="name" required />
+      </label>
+      <label>
+        Email
+        <input type="email" name="email" required />
+      </label>
+      <label>
+        Password
+        <input type="password" name="password" required minlength="6" />
+      </label>
+      <label>
+        Role
+        <select name="role">
+          <option value="participant">Participant</option>
+          <option value="organizer">Organizer</option>
+          <option value="admin">Admin</option>
+        </select>
+      </label>
+      <label>
+        Phone (optional)
+        <input type="text" name="phone" />
+      </label>
+      <button type="submit">Register</button>
+    </form>
+    <p>Already have an account? <a href="/login">Login</a></p>
+  </main>
+  <%- include('partials/footer') %>
+  <script>
+    document.getElementById('registerForm').addEventListener('submit', async function (e) {
+      e.preventDefault()
+      var msg = document.getElementById('msg')
+      msg.hidden = true
+      var body = {
+        name: this.name.value,
+        email: this.email.value,
+        password: this.password.value,
+        role: this.role.value,
+        phone: this.phone.value
+      }
+      try {
+        var res = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        })
+        var data = await res.json()
+        if (!res.ok) {
+          msg.textContent = data.message || 'Registration failed'
+          msg.hidden = false
+          return
+        }
+        localStorage.setItem('token', data.token)
+        localStorage.setItem('user', JSON.stringify(data.user))
+        window.location.href = '/dashboard'
+      } catch (err) {
+        msg.textContent = 'Network error'
+        msg.hidden = false
+      }
+    })
+  </script>
+</body>
+</html>

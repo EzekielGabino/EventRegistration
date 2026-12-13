@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dashboard - Event Registration</title>
+  <link rel="stylesheet" href="/stylesheets/style.css" />
+</head>
+<body>
+  <%- include('partials/navbar') %>
+  <main class="main">
+    <h1>Dashboard</h1>
+    <p id="msg" class="msg" hidden></p>
+    <div id="content">Loading...</div>
+    <p><button type="button" id="logoutBtn">Logout</button></p>
+  </main>
+  <%- include('partials/footer') %>
+  <script>
+    var token = localStorage.getItem('token')
+    var msg = document.getElementById('msg')
+    var content = document.getElementById('content')
+
+    if (!token) {
+      window.location.href = '/login'
+    } else {
+      fetch('/api/dashboard', {
+        headers: { Authorization: 'Bearer ' + token }
+      })
+        .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
+        .then(function (result) {
+          if (!result.ok) {
+            msg.textContent = result.data.message || 'Session expired'
+            msg.hidden = false
+            localStorage.removeItem('token')
+            localStorage.removeItem('user')
+            setTimeout(function () { window.location.href = '/login' }, 1200)
+            return
+          }
+          var u = result.data.user
+          var s = result.data.stats || {}
+          var html = '<p><strong>' + u.name + '</strong> (' + u.role + ')</p>'
+          html += '<p>Email: ' + u.email + '</p><ul>'
+          Object.keys(s).forEach(function (k) {
+            html += '<li>' + k + ': ' + s[k] + '</li>'
+          })
+          html += '</ul>'
+          content.innerHTML = html
+        })
+        .catch(function () {
+          msg.textContent = 'Could not load dashboard'
+          msg.hidden = false
+        })
+    }
+
+    document.getElementById('logoutBtn').addEventListener('click', function () {
+      localStorage.removeItem('token')
+      localStorage.removeItem('user')
+      window.location.href = '/'
+    })
+  </script>
+</body>
+</html>

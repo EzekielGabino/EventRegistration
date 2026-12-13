@@ -1,0 +1,19 @@
+const dns = require('node:dns')
+const mongoose = require('mongoose')
+
+dns.setServers(['1.1.1.1', '8.8.8.8'])
+
+const uri =
+  process.env.MONGODB_URI ||
+  'mongodb+srv://omoshiroi131_db_user:aYKv5tEohB9brJWl@cluster0.xouqh4g.mongodb.net/eventRegistration?retryWrites=true&w=majority'
+
+const connectdb = async () => {
+  try {
+    await mongoose.connect(uri)
+    console.log('Connected to MongoDB')
+  } catch (err) {
+    console.log(err)
+  }
+}
+
+module.exports = connectdb
