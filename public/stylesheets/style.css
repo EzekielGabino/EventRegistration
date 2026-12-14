@@ -167,3 +167,23 @@ textarea {
   padding: 8px;
   font: inherit;
 }
+
+.narrow-form {
+  max-width: 420px;
+  margin-bottom: 24px;
+}
+
+.narrow-form select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px;
+  font: inherit;
+}
+
+.row-actions select {
+  display: inline-block;
+  width: auto;
+  margin: 0 6px 0 0;
+  padding: 4px;
+}

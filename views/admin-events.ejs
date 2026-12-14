@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin Events - Event Registration</title>
+  <link rel="stylesheet" href="/stylesheets/style.css" />
+</head>
+<body>
+  <%- include('partials/navbar-auth') %>
+  <main class="main">
+    <p><a href="/admin">Back to admin</a></p>
+    <h1>All events</h1>
+    <p id="msg" class="msg" hidden></p>
+    <p id="ok" class="ok" hidden></p>
+    <p id="counts" class="meta"></p>
+    <form id="filterForm" class="filter-row">
+      <input name="keyword" placeholder="Search title or location" />
+      <select name="status">
+        <option value="">All statuses</option>
+        <option value="draft">draft</option>
+        <option value="published">published</option>
+        <option value="cancelled">cancelled</option>
+        <option value="completed">completed</option>
+      </select>
+      <button type="submit">Filter</button>
+    </form>
+    <div id="list">Loading...</div>
+  </main>
+  <%- include('partials/footer') %>
+  <script>
+    ;(function () {
+      var token = localStorage.getItem('token')
+      var user = null
+      try { user = JSON.parse(localStorage.getItem('user') || 'null') } catch (e) {}
+      if (!token || !user || user.role !== 'admin') {
+        window.location.href = '/login'
+        return
+      }
+      var msg = document.getElementById('msg')
+      var ok = document.getElementById('ok')
+      var list = document.getElementById('list')
+      var counts = document.getElementById('counts')
+
+      function escapeHtml(s) {
+        return String(s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+      }
+
+      function load(qs) {
+        fetch('/api/admin/events' + (qs ? '?' + qs : ''), {
+          headers: { Authorization: 'Bearer ' + token }
+        })
+          .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
+          .then(function (result) {
+            if (!result.ok) {
+              msg.textContent = result.data.message || 'Failed to load events'
+              msg.hidden = false
+              list.textContent = ''
+              return
+            }
+            var c = result.data.counts || {}
+            counts.textContent =
+              'All: ' + (c.all || 0) +
+              ' · draft: ' + (c.draft || 0) +
+              ' · published: ' + (c.published || 0) +
+              ' · cancelled: ' + (c.cancelled || 0) +
+              ' · completed: ' + (c.completed || 0)
+
+            var events = result.data.events || []
+            if (!events.length) {
+              list.innerHTML = '<p>No events.</p>'
+              return
+            }
+            var html = '<ul class="event-list">'
+            events.forEach(function (ev) {
+              var org = ev.organizerId && ev.organizerId.name ? ev.organizerId.name : ''
+              html += '<li data-id="' + ev._id + '">'
+              html += '<strong>' + escapeHtml(ev.title) + '</strong> '
+              html += '<span class="meta">[' + escapeHtml(ev.status) + ']</span>'
+              html += '<div class="meta">' + escapeHtml(ev.location || '') + ' · ' +
+                (ev.date ? new Date(ev.date).toLocaleString() : '') +
+                ' · organizer: ' + escapeHtml(org) + '</div>'
+              html += '<div class="row-actions">'
+              html += '<a href="/events/' + ev._id + '">View</a> '
+              html += '<a href="/admin/events/' + ev._id + '/participants">Registrations</a> '
+              html += '<button type="button" class="linkish" data-action="approve">Approve/Publish</button> '
+              html += '<button type="button" class="linkish" data-action="reject">Reject</button> '
+              html += '<button type="button" class="linkish" data-action="cancel">Cancel</button> '
+              html += '<button type="button" class="linkish" data-action="complete">Complete</button> '
+              html += '<button type="button" class="linkish" data-action="delete">Delete</button>'
+              html += '</div></li>'
+            })
+            html += '</ul>'
+            list.innerHTML = html
+          })
+          .catch(function () {
+            msg.textContent = 'Network error'
+            msg.hidden = false
+          })
+      }
+
+      document.getElementById('filterForm').addEventListener('submit', function (e) {
+        e.preventDefault()
+        var p = new URLSearchParams()
+        if (this.keyword.value.trim()) p.set('keyword', this.keyword.value.trim())
+        if (this.status.value) p.set('status', this.status.value)
+        load(p.toString())
+      })
+
+      list.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-action]')
+        if (!btn) return
+        var li = btn.closest('li[data-id]')
+        if (!li) return
+        var id = li.getAttribute('data-id')
+        var action = btn.getAttribute('data-action')
+
+        if (action === 'approve') {
+          fetch('/api/admin/events/' + id + '/approve', {
+            method: 'POST',
+            headers: { Authorization: 'Bearer ' + token }
+          }).then(done)
+          return
+        }
+        if (action === 'reject') {
+          fetch('/api/admin/events/' + id + '/reject', {
+            method: 'POST',
+            headers: { Authorization: 'Bearer ' + token }
+          }).then(done)
+          return
+        }
+        if (action === 'cancel' || action === 'complete') {
+          fetch('/api/admin/events/' + id + '/status', {
+            method: 'PATCH',
+            headers: {
+              Authorization: 'Bearer ' + token,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ status: action === 'cancel' ? 'cancelled' : 'completed' })
+          }).then(done)
+          return
+        }
+        if (action === 'delete') {
+          if (!confirm('Delete this event and its registrations?')) return
+          fetch('/api/admin/events/' + id, {
+            method: 'DELETE',
+            headers: { Authorization: 'Bearer ' + token }
+          }).then(done)
+        }
+
+        function done(res) {
+          res.json().then(function (data) {
+            if (!res.ok) {
+              msg.textContent = data.message || 'Action failed'
+              msg.hidden = false
+              return
+            }
+            ok.textContent = data.message || 'Done'
+            ok.hidden = false
+            msg.hidden = true
+            load()
+          })
+        }
+      })
+
+      load()
+    })()
+  </script>
+</body>
+</html>

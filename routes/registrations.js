@@ -21,6 +21,9 @@ router.post('/events/:eventId', protect, async (req, res) => {
     if (event.status !== 'published') {
       return res.status(400).json({ message: 'Event is not open for registration' })
     }
+    if (String(event.organizerId) === String(req.user._id)) {
+      return res.status(400).json({ message: 'Organizers cannot register for their own event' })
+    }
     if (new Date() > new Date(event.registrationDeadline)) {
       return res.status(400).json({ message: 'Registration deadline has passed' })
     }

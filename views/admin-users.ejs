@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin Users - Event Registration</title>
+  <link rel="stylesheet" href="/stylesheets/style.css" />
+</head>
+<body>
+  <%- include('partials/navbar-auth') %>
+  <main class="main">
+    <p><a href="/admin">Back to admin</a></p>
+    <h1>Users</h1>
+    <p id="msg" class="msg" hidden></p>
+    <p id="ok" class="ok" hidden></p>
+
+    <h2>Create user</h2>
+    <form id="createForm" class="narrow-form">
+      <label>Name <input name="name" required /></label>
+      <label>Email <input type="email" name="email" required /></label>
+      <label>Password <input type="password" name="password" required minlength="6" /></label>
+      <label>Role
+        <select name="role">
+          <option value="participant">participant</option>
+          <option value="organizer">organizer</option>
+          <option value="admin">admin</option>
+        </select>
+      </label>
+      <label>Phone <input name="phone" /></label>
+      <button type="submit">Create</button>
+    </form>
+
+    <h2>All users</h2>
+    <form id="filterForm" class="filter-row">
+      <input name="keyword" placeholder="Search name or email" />
+      <select name="role">
+        <option value="">All roles</option>
+        <option value="admin">admin</option>
+        <option value="organizer">organizer</option>
+        <option value="participant">participant</option>
+      </select>
+      <select name="status">
+        <option value="">All status</option>
+        <option value="active">active</option>
+        <option value="suspended">suspended</option>
+      </select>
+      <button type="submit">Filter</button>
+    </form>
+    <div id="list">Loading...</div>
+  </main>
+  <%- include('partials/footer') %>
+  <script>
+    ;(function () {
+      var token = localStorage.getItem('token')
+      var user = null
+      try { user = JSON.parse(localStorage.getItem('user') || 'null') } catch (e) {}
+      if (!token || !user || user.role !== 'admin') {
+        window.location.href = '/login'
+        return
+      }
+      var msg = document.getElementById('msg')
+      var ok = document.getElementById('ok')
+      var list = document.getElementById('list')
+
+      function escapeHtml(s) {
+        return String(s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+      }
+
+      function load(qs) {
+        msg.hidden = true
+        fetch('/api/admin/users' + (qs ? '?' + qs : ''), {
+          headers: { Authorization: 'Bearer ' + token }
+        })
+          .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
+          .then(function (result) {
+            if (!result.ok) {
+              msg.textContent = result.data.message || 'Failed to load users'
+              msg.hidden = false
+              list.textContent = ''
+              return
+            }
+            var users = result.data.users || []
+            if (!users.length) {
+              list.innerHTML = '<p>No users found.</p>'
+              return
+            }
+            var html = '<ul class="event-list">'
+            users.forEach(function (u) {
+              html += '<li data-id="' + u._id + '">'
+              html += '<strong>' + escapeHtml(u.name) + '</strong> '
+              html += '<span class="meta">' + escapeHtml(u.email) + ' · ' + escapeHtml(u.role) + ' · ' + escapeHtml(u.status) + '</span>'
+              html += '<div class="row-actions">'
+              html += '<select data-field="role">'
+              ;['participant', 'organizer', 'admin'].forEach(function (r) {
+                html += '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>' + r + '</option>'
+              })
+              html += '</select> '
+              html += '<button type="button" class="linkish" data-action="save-role">Save role</button> '
+              if (u.status === 'active') {
+                html += '<button type="button" class="linkish" data-action="suspend">Suspend</button> '
+              } else {
+                html += '<button type="button" class="linkish" data-action="reactivate">Reactivate</button> '
+              }
+              html += '<button type="button" class="linkish" data-action="delete">Delete</button>'
+              html += '</div></li>'
+            })
+            html += '</ul>'
+            list.innerHTML = html
+          })
+          .catch(function () {
+            msg.textContent = 'Network error'
+            msg.hidden = false
+          })
+      }
+
+      document.getElementById('createForm').addEventListener('submit', function (e) {
+        e.preventDefault()
+        ok.hidden = true
+        msg.hidden = true
+        var body = {
+          name: this.name.value,
+          email: this.email.value,
+          password: this.password.value,
+          role: this.role.value,
+          phone: this.phone.value
+        }
+        fetch('/api/admin/users', {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer ' + token,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(body)
+        })
+          .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
+          .then(function (result) {
+            if (!result.ok) {
+              msg.textContent = result.data.message || 'Create failed'
+              msg.hidden = false
+              return
+            }
+            ok.textContent = 'User created'
+            ok.hidden = false
+            e.target.reset()
+            load()
+          })
+          .catch(function () {
+            msg.textContent = 'Network error'
+            msg.hidden = false
+          })
+      })
+
+      document.getElementById('filterForm').addEventListener('submit', function (e) {
+        e.preventDefault()
+        var p = new URLSearchParams()
+        if (this.keyword.value.trim()) p.set('keyword', this.keyword.value.trim())
+        if (this.role.value) p.set('role', this.role.value)
+        if (this.status.value) p.set('status', this.status.value)
+        load(p.toString())
+      })
+
+      list.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-action]')
+        if (!btn) return
+        var li = btn.closest('li[data-id]')
+        if (!li) return
+        var id = li.getAttribute('data-id')
+        var action = btn.getAttribute('data-action')
+
+        if (action === 'save-role') {
+          var role = li.querySelector('[data-field="role"]').value
+          fetch('/api/admin/users/' + id, {
+            method: 'PUT',
+            headers: {
+              Authorization: 'Bearer ' + token,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ role: role })
+          })
+            .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
+            .then(function (result) {
+              if (!result.ok) {
+                msg.textContent = result.data.message || 'Update failed'
+                msg.hidden = false
+                return
+              }
+              ok.textContent = 'Role updated'
+              ok.hidden = false
+              load()
+            })
+          return
+        }
+
+        if (action === 'suspend' || action === 'reactivate') {
+          fetch('/api/admin/users/' + id + '/' + action, {
+            method: 'POST',
+            headers: { Authorization: 'Bearer ' + token }
+          })
+            .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
+            .then(function (result) {
+              if (!result.ok) {
+                msg.textContent = result.data.message || 'Action failed'
+                msg.hidden = false
+                return
+              }
+              ok.textContent = result.data.message
+              ok.hidden = false
+              load()
+            })
+          return
+        }
+
+        if (action === 'delete') {
+          if (!confirm('Delete this user?')) return
+          fetch('/api/admin/users/' + id, {
+            method: 'DELETE',
+            headers: { Authorization: 'Bearer ' + token }
+          })
+            .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
+            .then(function (result) {
+              if (!result.ok) {
+                msg.textContent = result.data.message || 'Delete failed'
+                msg.hidden = false
+                return
+              }
+              ok.textContent = 'User deleted'
+              ok.hidden = false
+              load()
+            })
+        }
+      })
+
+      load()
+    })()
+  </script>
+</body>
+</html>

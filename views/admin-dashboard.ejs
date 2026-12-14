@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin - Event Registration</title>
+  <link rel="stylesheet" href="/stylesheets/style.css" />
+</head>
+<body>
+  <%- include('partials/navbar-auth') %>
+  <main class="main">
+    <h1>Admin</h1>
+    <p>
+      <a class="btn" href="/admin/users">Manage users</a>
+      <a class="btn btn-secondary" href="/admin/events">Manage events</a>
+    </p>
+    <p id="msg" class="msg" hidden></p>
+    <div id="stats">Loading...</div>
+  </main>
+  <%- include('partials/footer') %>
+  <script>
+    ;(function () {
+      var token = localStorage.getItem('token')
+      var user = null
+      try { user = JSON.parse(localStorage.getItem('user') || 'null') } catch (e) {}
+      if (!token || !user || user.role !== 'admin') {
+        window.location.href = '/login'
+        return
+      }
+      var msg = document.getElementById('msg')
+      var stats = document.getElementById('stats')
+      fetch('/api/admin/stats', { headers: { Authorization: 'Bearer ' + token } })
+        .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
+        .then(function (result) {
+          if (!result.ok) {
+            msg.textContent = result.data.message || 'Failed to load stats'
+            msg.hidden = false
+            stats.textContent = ''
+            return
+          }
+          var s = result.data.stats
+          var html = '<ul>'
+          Object.keys(s).forEach(function (k) {
+            html += '<li>' + k + ': ' + s[k] + '</li>'
+          })
+          html += '</ul>'
+          stats.innerHTML = html
+        })
+        .catch(function () {
+          msg.textContent = 'Network error'
+          msg.hidden = false
+        })
+    })()
+  </script>
+</body>
+</html>

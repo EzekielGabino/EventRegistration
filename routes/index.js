@@ -49,4 +49,20 @@ router.get('/organizer/events/:id/participants', function (req, res) {
   res.render('event-participants', { eventId: req.params.id })
 })
 
+router.get('/admin', function (req, res) {
+  res.render('admin-dashboard')
+})
+
+router.get('/admin/users', function (req, res) {
+  res.render('admin-users')
+})
+
+router.get('/admin/events', function (req, res) {
+  res.render('admin-events')
+})
+
+router.get('/admin/events/:id/participants', function (req, res) {
+  res.render('event-participants', { eventId: req.params.id })
+})
+
 module.exports = router

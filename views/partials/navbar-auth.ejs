@@ -5,6 +5,7 @@
     <a href="/events">Events</a>
     <a href="/my-registrations" id="navMyRegs">My Registrations</a>
     <a href="/organizer/events" id="navMyEvents" hidden>My Events</a>
+    <a href="/admin" id="navAdmin" hidden>Admin</a>
     <a href="/profile">Profile</a>
     <a href="#" id="navLogout">Logout</a>
   </nav>
@@ -18,6 +19,10 @@
         if (user.role === 'organizer' || user.role === 'admin') {
           var my = document.getElementById('navMyEvents')
           if (my) my.hidden = false
+        }
+        if (user.role === 'admin') {
+          var ad = document.getElementById('navAdmin')
+          if (ad) ad.hidden = false
         }
       } catch (e) {}
     }
