@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Profile - Event Registration</title>
+  <link rel="stylesheet" href="/stylesheets/style.css" />
+</head>
+<body>
+  <%- include('partials/navbar-auth') %>
+  <main class="main narrow">
+    <h1>Profile</h1>
+    <p id="msg" class="msg" hidden></p>
+    <p id="ok" class="ok" hidden></p>
+    <form id="profileForm" hidden>
+      <label>
+        Name
+        <input type="text" name="name" required />
+      </label>
+      <label>
+        Email
+        <input type="email" name="email" required />
+      </label>
+      <label>
+        Phone
+        <input type="text" name="phone" />
+      </label>
+      <p class="meta">Role: <span id="roleLabel"></span> · Status: <span id="statusLabel"></span></p>
+      <hr />
+      <p class="meta">Leave password blank to keep current password.</p>
+      <label>
+        New password
+        <input type="password" name="password" minlength="6" />
+      </label>
+      <button type="submit">Save changes</button>
+    </form>
+  </main>
+  <%- include('partials/footer') %>
+  <script>
+    var token = localStorage.getItem('token')
+    var msg = document.getElementById('msg')
+    var ok = document.getElementById('ok')
+    var form = document.getElementById('profileForm')
+
+    if (!token) {
+      window.location.href = '/login'
+    } else {
+      fetch('/api/auth/me', {
+        headers: { Authorization: 'Bearer ' + token }
+      })
+        .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
+        .then(function (result) {
+          if (!result.ok) {
+            msg.textContent = result.data.message || 'Session expired'
+            msg.hidden = false
+            localStorage.removeItem('token')
+            localStorage.removeItem('user')
+            setTimeout(function () { window.location.href = '/login' }, 1200)
+            return
+          }
+          var u = result.data.user
+          form.name.value = u.name || ''
+          form.email.value = u.email || ''
+          form.phone.value = u.phone || ''
+          document.getElementById('roleLabel').textContent = u.role
+          document.getElementById('statusLabel').textContent = u.status
+          form.hidden = false
+        })
+        .catch(function () {
+          msg.textContent = 'Could not load profile'
+          msg.hidden = false
+        })
+    }
+
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault()
+      msg.hidden = true
+      ok.hidden = true
+      var body = {
+        name: this.name.value,
+        email: this.email.value,
+        phone: this.phone.value
+      }
+      if (this.password.value) {
+        body.password = this.password.value
+      }
+      try {
+        var res = await fetch('/api/auth/profile', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + token
+          },
+          body: JSON.stringify(body)
+        })
+        var data = await res.json()
+        if (!res.ok) {
+          msg.textContent = data.message || 'Update failed'
+          msg.hidden = false
+          return
+        }
+        if (data.token) {
+          localStorage.setItem('token', data.token)
+        }
+        localStorage.setItem('user', JSON.stringify(data.user))
+        form.password.value = ''
+        document.getElementById('roleLabel').textContent = data.user.role
+        document.getElementById('statusLabel').textContent = data.user.status
+        ok.textContent = 'Profile saved'
+        ok.hidden = false
+      } catch (err) {
+        msg.textContent = 'Network error'
+        msg.hidden = false
+      }
+    })
+  </script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>My Registrations - Event Registration</title>
+  <link rel="stylesheet" href="/stylesheets/style.css" />
+</head>
+<body>
+  <%- include('partials/navbar-auth') %>
+  <main class="main">
+    <h1>My registrations</h1>
+    <p id="msg" class="msg" hidden></p>
+    <p id="ok" class="ok" hidden></p>
+    <div id="list">Loading...</div>
+  </main>
+  <%- include('partials/footer') %>
+  <script>
+    ;(function () {
+      var token = localStorage.getItem('token')
+      var msg = document.getElementById('msg')
+      var ok = document.getElementById('ok')
+      var list = document.getElementById('list')
+      if (!token) {
+        window.location.href = '/login'
+        return
+      }
+
+      function escapeHtml(s) {
+        return String(s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+      }
+
+      function load() {
+        fetch('/api/registrations/mine', {
+          headers: { Authorization: 'Bearer ' + token }
+        })
+          .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
+          .then(function (result) {
+            if (!result.ok) {
+              msg.textContent = result.data.message || 'Failed to load'
+              msg.hidden = false
+              list.textContent = ''
+              return
+            }
+            var regs = result.data.registrations || []
+            if (!regs.length) {
+              list.innerHTML = '<p>No registrations yet. <a href="/events">Browse events</a></p>'
+              return
+            }
+            var html = '<ul class="event-list">'
+            regs.forEach(function (r) {
+              var ev = r.eventId || {}
+              html += '<li data-id="' + r._id + '">'
+              html += '<a href="/events/' + (ev._id || '') + '"><strong>' + escapeHtml(ev.title || 'Event') + '</strong></a>'
+              html += ' <span class="meta">[' + escapeHtml(r.status) + ']</span>'
+              html += '<div class="meta">'
+              html += (ev.location ? escapeHtml(ev.location) + ' · ' : '')
+              html += (ev.date ? new Date(ev.date).toLocaleString() : '')
+              html += ' · registered ' + (r.registeredAt ? new Date(r.registeredAt).toLocaleString() : '')
+              html += '</div>'
+              if (r.status !== 'cancelled') {
+                html += '<div class="row-actions"><button type="button" class="linkish" data-action="cancel">Cancel</button></div>'
+              }
+              html += '</li>'
+            })
+            html += '</ul>'
+            list.innerHTML = html
+          })
+          .catch(function () {
+            msg.textContent = 'Network error'
+            msg.hidden = false
+          })
+      }
+
+      list.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-action="cancel"]')
+        if (!btn) return
+        var li = btn.closest('li[data-id]')
+        if (!li) return
+        var id = li.getAttribute('data-id')
+        fetch('/api/registrations/' + id + '/cancel', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + token }
+        })
+          .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
+          .then(function (result) {
+            if (!result.ok) {
+              msg.textContent = result.data.message || 'Cancel failed'
+              msg.hidden = false
+              return
+            }
+            ok.textContent = result.data.message || 'Registration cancelled.'
+            ok.hidden = false
+            msg.hidden = true
+            load()
+          })
+          .catch(function () {
+            msg.textContent = 'Network error'
+            msg.hidden = false
+          })
+      })
+
+      load()
+    })()
+  </script>
+</body>
+</html>

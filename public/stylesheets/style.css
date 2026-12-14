@@ -92,3 +92,78 @@ button,
   color: #a00;
   margin-bottom: 12px;
 }
+
+.ok {
+  color: #060;
+  margin-bottom: 12px;
+}
+
+.meta {
+  color: #666;
+  font-size: 14px;
+}
+
+hr {
+  border: none;
+  border-top: 1px solid #ddd;
+  margin: 16px 0;
+}
+
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.filter-row input {
+  width: auto;
+  flex: 1;
+  min-width: 140px;
+}
+
+.filter-row button {
+  width: auto;
+}
+
+.event-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.event-list li {
+  padding: 12px 0;
+  border-bottom: 1px solid #eee;
+}
+
+.row-actions {
+  margin-top: 6px;
+}
+
+.row-actions a,
+.row-actions .linkish {
+  margin-right: 10px;
+  font-size: 14px;
+}
+
+button.linkish {
+  display: inline;
+  width: auto;
+  padding: 0;
+  margin: 0 10px 0 0;
+  background: none;
+  color: #0645ad;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px;
+  font: inherit;
+}

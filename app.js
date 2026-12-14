@@ -10,6 +10,8 @@ var indexRouter = require('./routes/index')
 var usersRouter = require('./routes/users')
 var authRouter = require('./routes/auth')
 var dashboardRouter = require('./routes/dashboard')
+var eventsRouter = require('./routes/events')
+var registrationsRouter = require('./routes/registrations')
 
 const connectdb = require('./db/connectdb')
 connectdb()
@@ -29,6 +31,8 @@ app.use('/', indexRouter)
 app.use('/users', usersRouter)
 app.use('/api/auth', authRouter)
 app.use('/api/dashboard', dashboardRouter)
+app.use('/api/events', eventsRouter)
+app.use('/api/registrations', registrationsRouter)
 
 app.use(function (req, res, next) {
   next(createError(404))

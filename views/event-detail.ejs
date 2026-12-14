@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Event - Event Registration</title>
+  <link rel="stylesheet" href="/stylesheets/style.css" />
+</head>
+<body>
+  <div id="nav-public" hidden><%- include('partials/navbar-public') %></div>
+  <div id="nav-auth" hidden><%- include('partials/navbar-auth') %></div>
+  <main class="main">
+    <p><a href="/events">Back to events</a></p>
+    <p id="msg" class="msg" hidden></p>
+    <p id="ok" class="ok" hidden></p>
+    <div id="content">Loading...</div>
+    <div id="actions" hidden></div>
+  </main>
+  <%- include('partials/footer') %>
+  <script>
+    ;(function () {
+      var token = localStorage.getItem('token')
+      document.getElementById(token ? 'nav-auth' : 'nav-public').hidden = false
+      var id = <%- JSON.stringify(eventId) %>
+      var msg = document.getElementById('msg')
+      var ok = document.getElementById('ok')
+      var content = document.getElementById('content')
+      var actions = document.getElementById('actions')
+      var headers = {}
+      if (token) headers.Authorization = 'Bearer ' + token
+      var currentReg = null
+
+      function escapeHtml(s) {
+        return String(s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+      }
+
+      function renderActions(ev) {
+        actions.hidden = false
+        actions.innerHTML = ''
+        if (!token) {
+          actions.innerHTML = '<p><a class="btn" href="/login">Login to register</a></p>'
+          return
+        }
+        if (ev.status !== 'published') {
+          actions.innerHTML = '<p class="meta">Registration is closed for this event.</p>'
+          return
+        }
+        if (currentReg && currentReg.status !== 'cancelled') {
+          var html = '<p class="ok">Your status: ' + escapeHtml(currentReg.status) + '</p>'
+          html += '<button type="button" id="cancelBtn">Cancel registration</button>'
+          actions.innerHTML = html
+          document.getElementById('cancelBtn').addEventListener('click', function () {
+            fetch('/api/registrations/' + currentReg._id + '/cancel', {
+              method: 'POST',
+              headers: { Authorization: 'Bearer ' + token }
+            })
+              .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
+              .then(function (result) {
+                if (!result.ok) {
+                  msg.textContent = result.data.message || 'Cancel failed'
+                  msg.hidden = false
+                  return
+                }
+                ok.textContent = result.data.message || 'Registration cancelled.'
+                ok.hidden = false
+                msg.hidden = true
+                currentReg = result.data.registration
+                renderActions(ev)
+              })
+              .catch(function () {
+                msg.textContent = 'Network error'
+                msg.hidden = false
+              })
+          })
+          return
+        }
+        actions.innerHTML = '<button type="button" id="regBtn" class="btn">Register for this event</button>'
+        document.getElementById('regBtn').addEventListener('click', function () {
+          fetch('/api/registrations/events/' + id, {
+            method: 'POST',
+            headers: {
+              Authorization: 'Bearer ' + token,
+              'Content-Type': 'application/json'
+            }
+          })
+            .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
+            .then(function (result) {
+              if (!result.ok) {
+                msg.textContent = result.data.message || 'Registration failed'
+                msg.hidden = false
+                return
+              }
+              ok.textContent = result.data.message || 'Registration confirmed.'
+              ok.hidden = false
+              msg.hidden = true
+              currentReg = result.data.registration
+              renderActions(ev)
+            })
+            .catch(function () {
+              msg.textContent = 'Network error'
+              msg.hidden = false
+            })
+        })
+      }
+
+      fetch('/api/events/' + id, { headers: headers })
+        .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
+        .then(function (result) {
+          if (!result.ok) {
+            msg.textContent = result.data.message || 'Event not found'
+            msg.hidden = false
+            content.textContent = ''
+            return
+          }
+          var ev = result.data.event
+          var org = ev.organizerId && ev.organizerId.name ? ev.organizerId.name : 'Organizer'
+          var html = '<h1>' + escapeHtml(ev.title) + '</h1>'
+          html += '<p class="meta">Status: ' + escapeHtml(ev.status) + '</p>'
+          html += '<p>' + escapeHtml(ev.description || '') + '</p>'
+          html += '<ul>'
+          html += '<li>Date: ' + (ev.date ? new Date(ev.date).toLocaleString() : '') + '</li>'
+          html += '<li>Location: ' + escapeHtml(ev.location || '') + '</li>'
+          html += '<li>Capacity: ' + ev.capacity + '</li>'
+          html += '<li>Registration deadline: ' + (ev.registrationDeadline ? new Date(ev.registrationDeadline).toLocaleString() : '') + '</li>'
+          html += '<li>Organizer: ' + escapeHtml(org) + '</li>'
+          html += '</ul>'
+          content.innerHTML = html
+
+          if (!token) {
+            renderActions(ev)
+            return
+          }
+
+          fetch('/api/registrations/mine', { headers: headers })
+            .then(function (res) { return res.json() })
+            .then(function (data) {
+              var regs = data.registrations || []
+              currentReg = regs.find(function (r) {
+                var eid = r.eventId && r.eventId._id ? r.eventId._id : r.eventId
+                return String(eid) === String(id)
+              }) || null
+              renderActions(ev)
+            })
+            .catch(function () {
+              renderActions(ev)
+            })
+        })
+        .catch(function () {
+          msg.textContent = 'Network error'
+          msg.hidden = false
+          content.textContent = ''
+        })
+    })()
+  </script>
+</body>
+</html>

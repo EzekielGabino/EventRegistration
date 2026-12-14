@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title><%= mode === 'edit' ? 'Edit' : 'Create' %> event - Event Registration</title>
+  <link rel="stylesheet" href="/stylesheets/style.css" />
+</head>
+<body>
+  <%- include('partials/navbar-auth') %>
+  <main class="main narrow">
+    <h1><%= mode === 'edit' ? 'Edit event' : 'Create event' %></h1>
+    <p id="msg" class="msg" hidden></p>
+    <p id="ok" class="ok" hidden></p>
+    <form id="eventForm">
+      <label>
+        Title
+        <input type="text" name="title" required />
+      </label>
+      <label>
+        Description
+        <textarea name="description" rows="4"></textarea>
+      </label>
+      <label>
+        Date and time
+        <input type="datetime-local" name="date" required />
+      </label>
+      <label>
+        Location
+        <input type="text" name="location" required />
+      </label>
+      <label>
+        Capacity
+        <input type="number" name="capacity" min="1" required />
+      </label>
+      <label>
+        Registration deadline
+        <input type="datetime-local" name="registrationDeadline" required />
+      </label>
+      <label>
+        Status
+        <select name="status">
+          <option value="draft">draft</option>
+          <option value="published">published</option>
+          <option value="cancelled">cancelled</option>
+          <option value="completed">completed</option>
+        </select>
+      </label>
+      <button type="submit"><%= mode === 'edit' ? 'Save' : 'Create' %></button>
+      <a class="btn btn-secondary" href="/organizer/events">Back</a>
+    </form>
+  </main>
+  <%- include('partials/footer') %>
+  <script>
+    ;(function () {
+      var token = localStorage.getItem('token')
+      var mode = <%- JSON.stringify(mode) %>
+      var eventId = <%- JSON.stringify(eventId) %>
+      var form = document.getElementById('eventForm')
+      var msg = document.getElementById('msg')
+      var ok = document.getElementById('ok')
+
+      if (!token) {
+        window.location.href = '/login'
+        return
+      }
+
+      function toLocalInput(iso) {
+        if (!iso) return ''
+        var d = new Date(iso)
+        if (Number.isNaN(d.getTime())) return ''
+        var pad = function (n) { return String(n).padStart(2, '0') }
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+          'T' + pad(d.getHours()) + ':' + pad(d.getMinutes())
+      }
+
+      if (mode === 'edit' && eventId) {
+        fetch('/api/events/' + eventId, {
+          headers: { Authorization: 'Bearer ' + token }
+        })
+          .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
+          .then(function (result) {
+            if (!result.ok) {
+              msg.textContent = result.data.message || 'Could not load event'
+              msg.hidden = false
+              return
+            }
+            var ev = result.data.event
+            form.title.value = ev.title || ''
+            form.description.value = ev.description || ''
+            form.date.value = toLocalInput(ev.date)
+            form.location.value = ev.location || ''
+            form.capacity.value = ev.capacity || 1
+            form.registrationDeadline.value = toLocalInput(ev.registrationDeadline)
+            form.status.value = ev.status || 'draft'
+          })
+          .catch(function () {
+            msg.textContent = 'Network error'
+            msg.hidden = false
+          })
+      }
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault()
+        msg.hidden = true
+        ok.hidden = true
+        var body = {
+          title: form.title.value,
+          description: form.description.value,
+          date: form.date.value,
+          location: form.location.value,
+          capacity: Number(form.capacity.value),
+          registrationDeadline: form.registrationDeadline.value,
+          status: form.status.value
+        }
+        var url = mode === 'edit' ? '/api/events/' + eventId : '/api/events'
+        var method = mode === 'edit' ? 'PUT' : 'POST'
+        fetch(url, {
+          method: method,
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + token
+          },
+          body: JSON.stringify(body)
+        })
+          .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
+          .then(function (result) {
+            if (!result.ok) {
+              msg.textContent = result.data.message || 'Save failed'
+              msg.hidden = false
+              return
+            }
+            if (mode === 'create') {
+              window.location.href = '/organizer/events'
+              return
+            }
+            ok.textContent = 'Event saved'
+            ok.hidden = false
+          })
+          .catch(function () {
+            msg.textContent = 'Network error'
+            msg.hidden = false
+          })
+      })
+    })()
+  </script>
+</body>
+</html>

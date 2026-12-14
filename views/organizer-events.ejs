@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>My Events - Event Registration</title>
+  <link rel="stylesheet" href="/stylesheets/style.css" />
+</head>
+<body>
+  <%- include('partials/navbar-auth') %>
+  <main class="main">
+    <h1>My events</h1>
+    <p><a class="btn" href="/organizer/events/new">Create event</a></p>
+    <p id="msg" class="msg" hidden></p>
+    <div id="list">Loading...</div>
+  </main>
+  <%- include('partials/footer') %>
+  <script>
+    ;(function () {
+      var token = localStorage.getItem('token')
+      var msg = document.getElementById('msg')
+      var list = document.getElementById('list')
+      if (!token) {
+        window.location.href = '/login'
+        return
+      }
+
+      function escapeHtml(s) {
+        return String(s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+      }
+
+      function load() {
+        fetch('/api/events/mine', {
+          headers: { Authorization: 'Bearer ' + token }
+        })
+          .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
+          .then(function (result) {
+            if (!result.ok) {
+              msg.textContent = result.data.message || 'Failed to load events'
+              msg.hidden = false
+              list.textContent = ''
+              if (result.data.message === 'Not authenticated' || result.data.message === 'Forbidden for this role') {
+                setTimeout(function () { window.location.href = '/login' }, 1000)
+              }
+              return
+            }
+            var events = result.data.events || []
+            if (!events.length) {
+              list.innerHTML = '<p>No events yet.</p>'
+              return
+            }
+            var html = '<ul class="event-list">'
+            events.forEach(function (ev) {
+              html += '<li data-id="' + ev._id + '">'
+              html += '<strong>' + escapeHtml(ev.title) + '</strong>'
+              html += ' <span class="meta">[' + escapeHtml(ev.status) + ']</span>'
+              html += '<div class="meta">' + escapeHtml(ev.location || '') + ' · ' + (ev.date ? new Date(ev.date).toLocaleString() : '') + '</div>'
+              html += '<div class="row-actions">'
+              html += '<a href="/events/' + ev._id + '">View</a> '
+              html += '<a href="/organizer/events/' + ev._id + '/edit">Edit</a> '
+              html += '<a href="/organizer/events/' + ev._id + '/participants">Participants</a> '
+              html += '<button type="button" class="linkish" data-action="publish">Publish</button> '
+              html += '<button type="button" class="linkish" data-action="draft">Draft</button> '
+              html += '<button type="button" class="linkish" data-action="complete">Complete</button> '
+              html += '<button type="button" class="linkish" data-action="cancel">Cancel</button>'
+              html += '</div></li>'
+            })
+            html += '</ul>'
+            list.innerHTML = html
+          })
+          .catch(function () {
+            msg.textContent = 'Network error'
+            msg.hidden = false
+          })
+      }
+
+      list.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-action]')
+        if (!btn) return
+        var li = btn.closest('li[data-id]')
+        if (!li) return
+        var id = li.getAttribute('data-id')
+        var action = btn.getAttribute('data-action')
+        var statusMap = {
+          publish: 'published',
+          draft: 'draft',
+          complete: 'completed',
+          cancel: 'cancelled'
+        }
+        var status = statusMap[action]
+        if (!status) return
+
+        var url = action === 'cancel'
+          ? '/api/events/' + id + '/cancel'
+          : '/api/events/' + id + '/status'
+        var options = {
+          method: action === 'cancel' ? 'POST' : 'PATCH',
+          headers: {
+            Authorization: 'Bearer ' + token,
+            'Content-Type': 'application/json'
+          }
+        }
+        if (action !== 'cancel') {
+          options.body = JSON.stringify({ status: status })
+        }
+
+        fetch(url, options)
+          .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
+          .then(function (result) {
+            if (!result.ok) {
+              msg.textContent = result.data.message || 'Action failed'
+              msg.hidden = false
+              return
+            }
+            msg.hidden = true
+            load()
+          })
+          .catch(function () {
+            msg.textContent = 'Network error'
+            msg.hidden = false
+          })
+      })
+
+      load()
+    })()
+  </script>
+</body>
+</html>

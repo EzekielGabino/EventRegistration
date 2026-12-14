@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Events - Event Registration</title>
+  <link rel="stylesheet" href="/stylesheets/style.css" />
+</head>
+<body>
+  <div id="nav-public" hidden><%- include('partials/navbar-public') %></div>
+  <div id="nav-auth" hidden><%- include('partials/navbar-auth') %></div>
+  <main class="main">
+    <h1>Published events</h1>
+    <form id="filterForm" class="filter-row">
+      <input type="text" name="keyword" placeholder="Search keyword" />
+      <input type="text" name="location" placeholder="Location" />
+      <button type="submit">Filter</button>
+    </form>
+    <p id="msg" class="msg" hidden></p>
+    <div id="list">Loading...</div>
+  </main>
+  <%- include('partials/footer') %>
+  <script>
+    ;(function () {
+      var token = localStorage.getItem('token')
+      document.getElementById(token ? 'nav-auth' : 'nav-public').hidden = false
+
+      var list = document.getElementById('list')
+      var msg = document.getElementById('msg')
+
+      function load(params) {
+        msg.hidden = true
+        list.textContent = 'Loading...'
+        var qs = params ? '?' + params : ''
+        fetch('/api/events' + qs)
+          .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
+          .then(function (result) {
+            if (!result.ok) {
+              msg.textContent = result.data.message || 'Failed to load events'
+              msg.hidden = false
+              list.textContent = ''
+              return
+            }
+            var events = result.data.events || []
+            if (!events.length) {
+              list.innerHTML = '<p>No published events.</p>'
+              return
+            }
+            var html = '<ul class="event-list">'
+            events.forEach(function (ev) {
+              var when = ev.date ? new Date(ev.date).toLocaleString() : ''
+              html += '<li>'
+              html += '<a href="/events/' + ev._id + '"><strong>' + escapeHtml(ev.title) + '</strong></a>'
+              html += '<div class="meta">' + escapeHtml(ev.location || '') + ' · ' + when + '</div>'
+              html += '</li>'
+            })
+            html += '</ul>'
+            list.innerHTML = html
+          })
+          .catch(function () {
+            msg.textContent = 'Network error'
+            msg.hidden = false
+            list.textContent = ''
+          })
+      }
+
+      function escapeHtml(s) {
+        return String(s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+      }
+
+      document.getElementById('filterForm').addEventListener('submit', function (e) {
+        e.preventDefault()
+        var p = new URLSearchParams()
+        if (this.keyword.value.trim()) p.set('keyword', this.keyword.value.trim())
+        if (this.location.value.trim()) p.set('location', this.location.value.trim())
+        load(p.toString())
+      })
+
+      load()
+    })()
+  </script>
+</body>
+</html>

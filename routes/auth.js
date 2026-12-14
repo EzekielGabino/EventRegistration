@@ -46,6 +46,7 @@ router.post('/register', async (req, res) => {
         email: user.email,
         role: user.role,
         status: user.status,
+        phone: user.phone,
       },
     })
   } catch (err) {
@@ -85,6 +86,7 @@ router.post('/login', async (req, res) => {
         email: user.email,
         role: user.role,
         status: user.status,
+        phone: user.phone,
       },
     })
   } catch (err) {
@@ -95,6 +97,65 @@ router.post('/login', async (req, res) => {
 
 router.get('/me', protect, (req, res) => {
   res.json({ user: req.user })
+})
+
+router.put('/profile', protect, async (req, res) => {
+  try {
+    const { name, email, phone, password } = req.body
+    const user = await User.findById(req.user._id)
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' })
+    }
+
+    if (name !== undefined) {
+      if (!String(name).trim()) {
+        return res.status(400).json({ message: 'Name is required' })
+      }
+      user.name = String(name).trim()
+    }
+
+    if (email !== undefined) {
+      const nextEmail = String(email).toLowerCase().trim()
+      if (!nextEmail) {
+        return res.status(400).json({ message: 'Email is required' })
+      }
+      const taken = await User.findOne({ email: nextEmail, _id: { $ne: user._id } })
+      if (taken) {
+        return res.status(409).json({ message: 'Email already in use' })
+      }
+      user.email = nextEmail
+    }
+
+    if (phone !== undefined) {
+      user.phone = String(phone).trim()
+    }
+
+    if (password) {
+      if (password.length < 6) {
+        return res.status(400).json({ message: 'Password must be at least 6 characters' })
+      }
+      user.password = await bcrypt.hash(password, 10)
+    }
+
+    await user.save()
+
+    const token = signToken(user)
+    res.json({
+      message: 'Profile updated',
+      token,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        status: user.status,
+        phone: user.phone,
+      },
+    })
+  } catch (err) {
+    console.log(err)
+    res.status(500).json({ message: 'Profile update failed' })
+  }
 })
 
 module.exports = router

@@ -1,0 +1,33 @@
+<header class="nav">
+  <a class="nav-brand" href="/dashboard">Event Registration</a>
+  <nav class="nav-links">
+    <a href="/dashboard">Dashboard</a>
+    <a href="/events">Events</a>
+    <a href="/my-registrations" id="navMyRegs">My Registrations</a>
+    <a href="/organizer/events" id="navMyEvents" hidden>My Events</a>
+    <a href="/profile">Profile</a>
+    <a href="#" id="navLogout">Logout</a>
+  </nav>
+</header>
+<script>
+  (function () {
+    var userRaw = localStorage.getItem('user')
+    if (userRaw) {
+      try {
+        var user = JSON.parse(userRaw)
+        if (user.role === 'organizer' || user.role === 'admin') {
+          var my = document.getElementById('navMyEvents')
+          if (my) my.hidden = false
+        }
+      } catch (e) {}
+    }
+    var el = document.getElementById('navLogout')
+    if (!el) return
+    el.addEventListener('click', function (e) {
+      e.preventDefault()
+      localStorage.removeItem('token')
+      localStorage.removeItem('user')
+      window.location.href = '/'
+    })
+  })()
+</script>
