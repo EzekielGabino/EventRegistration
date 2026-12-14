@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="/stylesheets/style.css" />
 </head>
 <body>
-  <%- include('partials/navbar-auth') %>
+  <%- include('../partials/navbar-auth') %>
   <main class="main narrow">
     <h1>Profile</h1>
     <p id="msg" class="msg" hidden></p>
@@ -35,7 +35,7 @@
       <button type="submit">Save changes</button>
     </form>
   </main>
-  <%- include('partials/footer') %>
+  <%- include('../partials/footer') %>
   <script>
     var token = localStorage.getItem('token')
     var msg = document.getElementById('msg')

@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="/stylesheets/style.css" />
 </head>
 <body>
-  <%- include('partials/navbar-auth') %>
+  <%- include('../partials/navbar-auth') %>
   <main class="main">
     <p><a href="/admin">Back to admin</a></p>
     <h1>All events</h1>
@@ -27,7 +27,7 @@
     </form>
     <div id="list">Loading...</div>
   </main>
-  <%- include('partials/footer') %>
+  <%- include('../partials/footer') %>
   <script>
     ;(function () {
       var token = localStorage.getItem('token')

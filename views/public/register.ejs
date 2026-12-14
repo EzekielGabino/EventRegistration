@@ -7,40 +7,43 @@
   <link rel="stylesheet" href="/stylesheets/style.css" />
 </head>
 <body>
-  <%- include('partials/navbar-public') %>
+  <%- include('../partials/navbar-public') %>
   <main class="main narrow">
-    <h1>Register</h1>
-    <p id="msg" class="msg" hidden></p>
-    <form id="registerForm">
-      <label>
-        Name
-        <input type="text" name="name" required />
-      </label>
-      <label>
-        Email
-        <input type="email" name="email" required />
-      </label>
-      <label>
-        Password
-        <input type="password" name="password" required minlength="6" />
-      </label>
-      <label>
-        Role
-        <select name="role">
-          <option value="participant">Participant</option>
-          <option value="organizer">Organizer</option>
-          <option value="admin">Admin</option>
-        </select>
-      </label>
-      <label>
-        Phone (optional)
-        <input type="text" name="phone" />
-      </label>
-      <button type="submit">Register</button>
-    </form>
-    <p>Already have an account? <a href="/login">Login</a></p>
+    <div class="card">
+      <h1 class="page-title">Create account</h1>
+      <p class="page-lead">Register as a participant, organizer, or admin for development.</p>
+      <p id="msg" class="msg" hidden></p>
+      <form id="registerForm">
+        <label>
+          Name
+          <input type="text" name="name" required />
+        </label>
+        <label>
+          Email
+          <input type="email" name="email" required />
+        </label>
+        <label>
+          Password
+          <input type="password" name="password" required minlength="6" />
+        </label>
+        <label>
+          Role
+          <select name="role">
+            <option value="participant">Participant</option>
+            <option value="organizer">Organizer</option>
+            <option value="admin">Admin</option>
+          </select>
+        </label>
+        <label>
+          Phone (optional)
+          <input type="text" name="phone" />
+        </label>
+        <button type="submit">Register</button>
+      </form>
+      <p class="meta" style="margin-top:14px">Already have an account? <a href="/login">Login</a></p>
+    </div>
   </main>
-  <%- include('partials/footer') %>
+  <%- include('../partials/footer') %>
   <script>
     document.getElementById('registerForm').addEventListener('submit', async function (e) {
       e.preventDefault()

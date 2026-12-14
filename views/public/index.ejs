@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Event Registration</title>
+  <link rel="stylesheet" href="/stylesheets/style.css" />
+</head>
+<body>
+  <%- include('../partials/navbar-public') %>
+  <main class="main">
+    <section class="hero">
+      <h1>Plan, publish, and join events</h1>
+      <p>
+        A simple event registration system for organizers and participants.
+        Create events, manage seats, and track registrations in one place.
+      </p>
+      <div class="hero-actions">
+        <a class="btn" href="/events">Browse events</a>
+        <a class="btn btn-outline" href="/register">Create account</a>
+        <a class="btn btn-outline" href="/login">Login</a>
+      </div>
+    </section>
+
+    <section class="features">
+      <article class="feature-card">
+        <h3>For participants</h3>
+        <p>Browse published events, register in a few clicks, and manage your registration history.</p>
+      </article>
+      <article class="feature-card">
+        <h3>For organizers</h3>
+        <p>Create events, control capacity, update status, and review participant lists with live stats.</p>
+      </article>
+      <article class="feature-card">
+        <h3>For admins</h3>
+        <p>Manage users and roles, moderate events, and oversee registrations across the system.</p>
+      </article>
+    </section>
+  </main>
+  <%- include('../partials/footer') %>
+</body>
+</html>

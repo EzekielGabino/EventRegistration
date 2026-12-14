@@ -7,8 +7,8 @@
   <link rel="stylesheet" href="/stylesheets/style.css" />
 </head>
 <body>
-  <div id="nav-public" hidden><%- include('partials/navbar-public') %></div>
-  <div id="nav-auth" hidden><%- include('partials/navbar-auth') %></div>
+  <div id="nav-public" hidden><%- include('../partials/navbar-public') %></div>
+  <div id="nav-auth" hidden><%- include('../partials/navbar-auth') %></div>
   <main class="main">
     <p><a href="/events">Back to events</a></p>
     <p id="msg" class="msg" hidden></p>
@@ -16,7 +16,7 @@
     <div id="content">Loading...</div>
     <div id="actions" hidden></div>
   </main>
-  <%- include('partials/footer') %>
+  <%- include('../partials/footer') %>
   <script>
     ;(function () {
       var token = localStorage.getItem('token')

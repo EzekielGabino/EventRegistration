@@ -7,8 +7,8 @@
   <link rel="stylesheet" href="/stylesheets/style.css" />
 </head>
 <body>
-  <div id="nav-public" hidden><%- include('partials/navbar-public') %></div>
-  <div id="nav-auth" hidden><%- include('partials/navbar-auth') %></div>
+  <div id="nav-public" hidden><%- include('../partials/navbar-public') %></div>
+  <div id="nav-auth" hidden><%- include('../partials/navbar-auth') %></div>
   <main class="main">
     <h1>Published events</h1>
     <form id="filterForm" class="filter-row">
@@ -19,7 +19,7 @@
     <p id="msg" class="msg" hidden></p>
     <div id="list">Loading...</div>
   </main>
-  <%- include('partials/footer') %>
+  <%- include('../partials/footer') %>
   <script>
     ;(function () {
       var token = localStorage.getItem('token')
