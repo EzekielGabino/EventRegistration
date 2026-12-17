@@ -1,0 +1,10 @@
+<script>
+(function () {
+  try {
+    var t = localStorage.getItem('eventreg-theme');
+    document.documentElement.setAttribute('data-theme', (t === 'dark' || t === 'light') ? t : 'light');
+  } catch (e) {
+    document.documentElement.setAttribute('data-theme', 'light');
+  }
+})();
+</script>

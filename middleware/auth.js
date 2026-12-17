@@ -2,6 +2,12 @@ const jwt = require('jsonwebtoken')
 const User = require('../models/User')
 
 const JWT_SECRET = process.env.JWT_SECRET || 'eventreg-dev-secret-change-me'
+const COOKIE_OPTS = {
+  httpOnly: true,
+  sameSite: 'lax',
+  maxAge: 7 * 24 * 60 * 60 * 1000,
+  path: '/',
+}
 
 function signToken(user) {
   return jwt.sign(
@@ -11,16 +17,28 @@ function signToken(user) {
   )
 }
 
+function setTokenCookie(res, token) {
+  res.cookie('token', token, COOKIE_OPTS)
+}
+
+function clearTokenCookie(res) {
+  res.clearCookie('token', { path: '/' })
+}
+
+function extractToken(req) {
+  const auth = req.headers.authorization
+  if (auth && auth.startsWith('Bearer ')) {
+    return auth.slice(7)
+  }
+  if (req.cookies && req.cookies.token) {
+    return req.cookies.token
+  }
+  return null
+}
+
 async function protect(req, res, next) {
   try {
-    let token = null
-    const auth = req.headers.authorization
-    if (auth && auth.startsWith('Bearer ')) {
-      token = auth.slice(7)
-    } else if (req.cookies && req.cookies.token) {
-      token = req.cookies.token
-    }
-
+    const token = extractToken(req)
     if (!token) {
       return res.status(401).json({ message: 'Not authenticated' })
     }
@@ -47,4 +65,60 @@ function authorize(...roles) {
   }
 }
 
-module.exports = { signToken, protect, authorize, JWT_SECRET }
+async function loadUser(req, res, next) {
+  try {
+    const token = extractToken(req)
+    if (!token) {
+      res.locals.user = null
+      return next()
+    }
+    const decoded = jwt.verify(token, JWT_SECRET)
+    const user = await User.findById(decoded.id).select('-password')
+    if (!user || user.status !== 'active') {
+      res.locals.user = null
+      return next()
+    }
+    req.user = user
+    res.locals.user = {
+      id: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      status: user.status,
+      phone: user.phone || '',
+      avatar: user.avatar || '',
+    }
+    next()
+  } catch (err) {
+    res.locals.user = null
+    next()
+  }
+}
+
+function requirePageAuth(req, res, next) {
+  if (!req.user) {
+    return res.redirect('/login')
+  }
+  next()
+}
+
+function requirePageRole(...roles) {
+  return (req, res, next) => {
+    if (!req.user || !roles.includes(req.user.role)) {
+      return res.redirect('/login')
+    }
+    next()
+  }
+}
+
+module.exports = {
+  signToken,
+  protect,
+  authorize,
+  JWT_SECRET,
+  setTokenCookie,
+  clearTokenCookie,
+  loadUser,
+  requirePageAuth,
+  requirePageRole,
+}

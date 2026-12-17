@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Overview - <%= event.title %></title>
+  <%- include('../partials/theme-head') %>
+  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly11" />
+</head>
+<body>
+  <%- include('../partials/navbar-auth') %>
+  <main class="main wide">
+    <p class="back-link"><a href="<%= backHref || '/organizer/events' %>">← Back</a></p>
+    <div class="section-header">
+      <div>
+        <h1 class="page-title">Event overview</h1>
+        <p class="page-lead meta"><%= event.title %></p>
+      </div>
+      <div class="header-actions">
+        <a class="btn btn-sm" href="/organizer/events/<%= event._id %>/participants">Participants</a>
+        <a class="btn btn-sm btn-secondary" href="/organizer/events/<%= event._id %>/check-in">Check-in</a>
+        <a class="btn btn-sm btn-secondary" href="/organizer/events/<%= event._id %>/edit">Edit</a>
+        <a class="btn btn-sm btn-secondary" href="/events/<%= event._id %>">Public page</a>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-label">Capacity</span>
+        <span class="stat-value"><%= stats.capacity %></span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Registered</span>
+        <span class="stat-value"><%= stats.registeredCount %></span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Remaining seats</span>
+        <span class="stat-value"><%= stats.remainingSeats %></span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Waitlist</span>
+        <span class="stat-value"><%= stats.waitlisted %></span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Checked in</span>
+        <span class="stat-value"><%= stats.checkedIn %></span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Check-in rate</span>
+        <span class="stat-value"><%= stats.checkInRate %>%</span>
+      </div>
+    </div>
+
+    <%
+      var bars = [
+        { key: 'confirmed', label: 'Confirmed', value: stats.confirmed },
+        { key: 'pending', label: 'Pending', value: stats.pending },
+        { key: 'waitlisted', label: 'Waitlisted', value: stats.waitlisted },
+        { key: 'cancelled', label: 'Cancelled', value: stats.cancelled }
+      ]
+      var max = 1
+      bars.forEach(function (b) { if (b.value > max) max = b.value })
+    %>
+    <div class="chart-card">
+      <h3>Registrations by status</h3>
+      <div class="bar-chart">
+        <% bars.forEach(function (b) { %>
+          <div class="bar-row">
+            <span class="bar-label"><%= b.label %></span>
+            <div class="bar-track">
+              <div class="bar-fill <%= b.key %>" style="width: <%= Math.round((b.value / max) * 100) %>%"></div>
+            </div>
+            <span class="bar-value"><%= b.value %></span>
+          </div>
+        <% }) %>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <h3>Capacity fill</h3>
+      <% var fillPct = stats.capacity ? Math.min(100, Math.round((stats.registeredCount / stats.capacity) * 100)) : 0 %>
+      <div class="capacity-meter">
+        <div class="capacity-fill" style="width: <%= fillPct %>%"></div>
+      </div>
+      <p class="meta" style="margin-top:8px"><%= stats.registeredCount %> / <%= stats.capacity %> seats (<%= fillPct %>%)</p>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">Event details</h3>
+      <ul class="event-facts event-facts-inline">
+        <li><span class="fact-label">When</span> <span class="fact-value"><%= formatDate(event.date) %></span></li>
+        <li><span class="fact-label">Where</span> <span class="fact-value"><%= event.location %></span></li>
+        <li><span class="fact-label">Status</span> <span class="badge badge-<%= event.status %>"><%= event.status %></span></li>
+        <li><span class="fact-label">Deadline</span> <span class="fact-value"><%= formatDate(event.registrationDeadline) %></span></li>
+      </ul>
+    </div>
+  </main>
+  <%- include('../partials/footer') %>
+  <script src="/js/common.js"></script>
+</body>
+</html>

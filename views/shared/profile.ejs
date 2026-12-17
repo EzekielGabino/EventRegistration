@@ -3,116 +3,85 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Profile - Event Registration</title>
-  <link rel="stylesheet" href="/stylesheets/style.css" />
+  <title>Profile - Gatherly</title>
+  <%- include('../partials/theme-head') %>
+  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly11" />
 </head>
 <body>
   <%- include('../partials/navbar-auth') %>
-  <main class="main narrow">
-    <h1>Profile</h1>
+  <main class="main profile-main">
+    <h1 class="page-title"><span class="title-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>Profile</h1>
+    <p class="page-lead meta">Update your photo, contact details, and password.</p>
     <p id="msg" class="msg" hidden></p>
     <p id="ok" class="ok" hidden></p>
-    <form id="profileForm" hidden>
-      <label>
-        Name
-        <input type="text" name="name" required />
-      </label>
-      <label>
-        Email
-        <input type="email" name="email" required />
-      </label>
-      <label>
-        Phone
-        <input type="text" name="phone" />
-      </label>
-      <p class="meta">Role: <span id="roleLabel"></span> · Status: <span id="statusLabel"></span></p>
-      <hr />
-      <p class="meta">Leave password blank to keep current password.</p>
-      <label>
-        New password
-        <input type="password" name="password" minlength="6" />
-      </label>
-      <button type="submit">Save changes</button>
-    </form>
+
+    <% var av = (user.avatar && String(user.avatar).trim()) ? user.avatar : '/images/default-avatar.png' %>
+    <div class="profile-layout">
+      <div class="card profile-side">
+        <div class="profile-avatar-block stacked">
+          <span class="avatar-wrap lg">
+            <img id="avatarPreview" src="<%= av %>" alt="Profile photo" width="88" height="88" onerror="this.onerror=null;this.src='/images/default-avatar.png';" />
+          </span>
+          <div>
+            <p class="meta" style="margin:0 0 8px;">Profile photo</p>
+            <label class="file-btn" for="avatarFile">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span id="avatarFileLabel">Choose image</span>
+              <input type="file" id="avatarFile" accept="image/*" hidden />
+            </label>
+            <button type="button" class="btn btn-sm" id="avatarUploadBtn" style="margin-top:8px;width:100%">Upload photo</button>
+          </div>
+        </div>
+        <ul class="profile-facts">
+          <li><span class="fact-label">Role</span> <span class="badge badge-<%= user.role %>"><%= user.role %></span></li>
+          <li><span class="fact-label">Status</span> <span class="badge badge-<%= user.status %>"><%= user.status %></span></li>
+          <li><span class="fact-label">Email</span> <span class="fact-value"><%= user.email %></span></li>
+        </ul>
+      </div>
+
+      <div class="profile-forms">
+        <form id="profileForm" class="card compact-form">
+          <h2 class="form-section-title">Account details</h2>
+          <div class="form-grid-2">
+            <label>
+              Name
+              <input type="text" name="name" required minlength="2" maxlength="80" value="<%= user.name %>" />
+            </label>
+            <label>
+              Email
+              <input type="email" name="email" required value="<%= user.email %>" />
+            </label>
+            <label>
+              Phone
+              <input type="text" name="phone" maxlength="30" value="<%= user.phone || '' %>" />
+            </label>
+          </div>
+          <button type="submit" class="btn">Save profile</button>
+        </form>
+
+        <form id="passwordForm" class="card compact-form">
+          <h2 class="form-section-title">Change password</h2>
+          <div class="form-grid-2">
+            <label>
+              Current password
+              <input type="password" name="currentPassword" required minlength="6" autocomplete="current-password" />
+            </label>
+            <label>
+              New password
+              <input type="password" name="newPassword" required minlength="6" autocomplete="new-password" />
+            </label>
+            <label>
+              Confirm new password
+              <input type="password" name="confirmPassword" required minlength="6" autocomplete="new-password" />
+            </label>
+          </div>
+          <button type="submit" class="btn btn-secondary">Update password</button>
+        </form>
+      </div>
+    </div>
   </main>
   <%- include('../partials/footer') %>
-  <script>
-    var token = localStorage.getItem('token')
-    var msg = document.getElementById('msg')
-    var ok = document.getElementById('ok')
-    var form = document.getElementById('profileForm')
-
-    if (!token) {
-      window.location.href = '/login'
-    } else {
-      fetch('/api/auth/me', {
-        headers: { Authorization: 'Bearer ' + token }
-      })
-        .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
-        .then(function (result) {
-          if (!result.ok) {
-            msg.textContent = result.data.message || 'Session expired'
-            msg.hidden = false
-            localStorage.removeItem('token')
-            localStorage.removeItem('user')
-            setTimeout(function () { window.location.href = '/login' }, 1200)
-            return
-          }
-          var u = result.data.user
-          form.name.value = u.name || ''
-          form.email.value = u.email || ''
-          form.phone.value = u.phone || ''
-          document.getElementById('roleLabel').textContent = u.role
-          document.getElementById('statusLabel').textContent = u.status
-          form.hidden = false
-        })
-        .catch(function () {
-          msg.textContent = 'Could not load profile'
-          msg.hidden = false
-        })
-    }
-
-    form.addEventListener('submit', async function (e) {
-      e.preventDefault()
-      msg.hidden = true
-      ok.hidden = true
-      var body = {
-        name: this.name.value,
-        email: this.email.value,
-        phone: this.phone.value
-      }
-      if (this.password.value) {
-        body.password = this.password.value
-      }
-      try {
-        var res = await fetch('/api/auth/profile', {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: 'Bearer ' + token
-          },
-          body: JSON.stringify(body)
-        })
-        var data = await res.json()
-        if (!res.ok) {
-          msg.textContent = data.message || 'Update failed'
-          msg.hidden = false
-          return
-        }
-        if (data.token) {
-          localStorage.setItem('token', data.token)
-        }
-        localStorage.setItem('user', JSON.stringify(data.user))
-        form.password.value = ''
-        document.getElementById('roleLabel').textContent = data.user.role
-        document.getElementById('statusLabel').textContent = data.user.status
-        ok.textContent = 'Profile saved'
-        ok.hidden = false
-      } catch (err) {
-        msg.textContent = 'Network error'
-        msg.hidden = false
-      }
-    })
-  </script>
+  <script src="/js/common.js"></script>
+  <script src="/js/profile.js"></script>
 </body>
 </html>

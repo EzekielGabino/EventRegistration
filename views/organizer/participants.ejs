@@ -3,128 +3,147 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Participants - Event Registration</title>
-  <link rel="stylesheet" href="/stylesheets/style.css" />
+  <title>Participants - Gatherly</title>
+  <%- include('../partials/theme-head') %>
+  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly11" />
 </head>
 <body>
   <%- include('../partials/navbar-auth') %>
-  <main class="main">
-    <p><a href="/organizer/events">Back to my events</a></p>
-    <h1 id="title">Participants</h1>
+  <main class="main wide">
+    <p class="back-link"><a href="<%= backHref || '/organizer/events' %>">← Back</a></p>
+    <div class="section-header">
+      <h1 class="page-title">Participants: <%= event.title %></h1>
+      <div class="header-actions">
+        <a class="btn btn-sm" href="/organizer/events/<%= event._id %>/overview">Overview</a>
+        <a class="btn btn-sm" href="/organizer/events/<%= event._id %>/check-in">Check-in desk</a>
+        <a class="btn btn-sm btn-secondary" href="/organizer/events/<%= event._id %>/participants/export">Export CSV</a>
+        <button type="button" class="btn btn-sm btn-secondary" id="copyEventLink" data-url="/events/<%= event._id %>">Copy event link</button>
+      </div>
+    </div>
+
     <p id="msg" class="msg" hidden></p>
     <p id="ok" class="ok" hidden></p>
-    <div id="stats" class="meta"></div>
-    <div id="list">Loading...</div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-label">Capacity</span>
+        <span class="stat-value"><%= event.capacity %></span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Registered</span>
+        <span class="stat-value"><%= stats.registeredCount %></span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Remaining</span>
+        <span class="stat-value"><%= stats.remainingSeats %></span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Waitlist</span>
+        <span class="stat-value"><%= stats.waitlistSize %></span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Checked in</span>
+        <span class="stat-value"><%= stats.checkedIn || 0 %></span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Confirmed</span>
+        <span class="stat-value"><%= stats.confirmed %></span>
+      </div>
+    </div>
+
+    <div class="card manual-reg-card">
+      <h2 class="action-title">Register attendee manually</h2>
+      <p class="meta">Add an existing user by email. They must already have an account.</p>
+      <form id="manualRegForm" class="checkin-form" data-event-id="<%= event._id %>">
+        <input type="email" name="email" placeholder="participant@email.com" required />
+        <select name="status">
+          <option value="confirmed">confirmed</option>
+          <option value="pending">pending</option>
+          <option value="waitlisted">waitlisted</option>
+        </select>
+        <input type="text" name="notes" placeholder="Optional note" maxlength="500" />
+        <button type="submit" class="btn">Add</button>
+      </form>
+    </div>
+
+    <% if (!registrations || registrations.length === 0) { %>
+      <div class="empty-state">
+        <p>No registrations yet.</p>
+      </div>
+    <% } else { %>
+      <div class="filter-chips" id="statusChips">
+        <button type="button" class="chip is-active" data-status="">All</button>
+        <button type="button" class="chip" data-status="confirmed">Confirmed</button>
+        <button type="button" class="chip" data-status="pending">Pending</button>
+        <button type="button" class="chip" data-status="waitlisted">Waitlisted</button>
+        <button type="button" class="chip" data-status="cancelled">Cancelled</button>
+      </div>
+      <input type="search" id="participantSearch" class="table-filter" placeholder="Search name or email" />
+      <div class="data-table-wrap">
+        <table class="data-table" id="list">
+          <thead>
+            <tr>
+              <th>Participant</th>
+              <th>Email</th>
+              <th>Registered</th>
+              <th>Status</th>
+              <th>Check-in</th>
+              <th>Notes</th>
+              <th>Payment</th>
+              <th>Update status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% registrations.forEach(function (r) { %>
+              <% var u = r.userId || {} %>
+              <% var av = (u.avatar && String(u.avatar).trim()) ? u.avatar : '/images/default-avatar.png' %>
+              <tr data-id="<%= r._id %>" data-status="<%= r.status %>" data-name="<%= (u.name || "").toLowerCase() %>" data-email="<%= (u.email || "").toLowerCase() %>">
+                <td>
+                  <div class="user-cell">
+                    <span class="avatar-wrap sm"><img src="<%= av %>" alt="" width="28" height="28" onerror="this.onerror=null;this.src='/images/default-avatar.png';" /></span>
+                    <strong><%= u.name || 'User' %></strong>
+                  </div>
+                </td>
+                <td class="meta"><%= u.email || '' %></td>
+                <td class="meta"><%= formatDate(r.registeredAt) %></td>
+                <td><span class="badge badge-<%= r.status %>"><%= r.status %></span></td>
+                <td>
+                  <% if (r.checkedIn) { %>
+                    <span class="badge badge-confirmed">Yes</span>
+                  <% } else { %>
+                    <span class="meta">No</span>
+                  <% } %>
+                </td>
+                <td class="meta"><%= r.notes ? r.notes : '—' %></td>
+                <td>
+                  <span class="badge badge-<%= r.paymentStatus || 'not_required' %>"><%= r.paymentStatus || 'not_required' %></span>
+                  <% if (r.paymentStatus === 'pending') { %>
+                    <button type="button" class="linkish" data-payment="paid">Mark paid</button>
+                  <% } else if (r.paymentStatus === 'paid') { %>
+                    <button type="button" class="linkish" data-payment="pending">Mark unpaid</button>
+                  <% } %>
+                </td>
+                <td>
+                  <div class="row-actions">
+                    <% ['pending', 'confirmed', 'waitlisted', 'cancelled'].forEach(function (st) { %>
+                      <button type="button" class="linkish" data-status="<%= st %>"><%= st %></button>
+                    <% }) %>
+                    <% if (r.status !== 'cancelled') { %>
+                      <button type="button" class="linkish" data-checkin="<%= r.checkedIn ? '0' : '1' %>">
+                        <%= r.checkedIn ? 'undo check-in' : 'check in' %>
+                      </button>
+                    <% } %>
+                  </div>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
   </main>
   <%- include('../partials/footer') %>
-  <script>
-    ;(function () {
-      var token = localStorage.getItem('token')
-      var eventId = <%- JSON.stringify(eventId) %>
-      var msg = document.getElementById('msg')
-      var ok = document.getElementById('ok')
-      var list = document.getElementById('list')
-      var stats = document.getElementById('stats')
-      if (!token) {
-        window.location.href = '/login'
-        return
-      }
-
-      function escapeHtml(s) {
-        return String(s)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-      }
-
-      function load() {
-        fetch('/api/registrations/events/' + eventId, {
-          headers: { Authorization: 'Bearer ' + token }
-        })
-          .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
-          .then(function (result) {
-            if (!result.ok) {
-              msg.textContent = result.data.message || 'Failed to load participants'
-              msg.hidden = false
-              list.textContent = ''
-              return
-            }
-            var ev = result.data.event
-            var s = result.data.stats
-            document.getElementById('title').textContent = 'Participants: ' + (ev.title || '')
-            stats.innerHTML =
-              'Capacity: ' + ev.capacity +
-              ' · Registered: ' + s.registeredCount +
-              ' · Remaining: ' + s.remainingSeats +
-              ' · Waitlist: ' + s.waitlistSize +
-              ' · Confirmed: ' + s.confirmed +
-              ' · Pending: ' + s.pending +
-              ' · Cancelled: ' + s.cancelled
-
-            var regs = result.data.registrations || []
-            if (!regs.length) {
-              list.innerHTML = '<p>No registrations yet.</p>'
-              return
-            }
-            var html = '<ul class="event-list">'
-            regs.forEach(function (r) {
-              var u = r.userId || {}
-              html += '<li data-id="' + r._id + '">'
-              html += '<strong>' + escapeHtml(u.name || 'User') + '</strong>'
-              html += ' <span class="meta">' + escapeHtml(u.email || '') + '</span>'
-              html += '<div class="meta">Status: ' + escapeHtml(r.status) +
-                ' · ' + (r.registeredAt ? new Date(r.registeredAt).toLocaleString() : '') + '</div>'
-              html += '<div class="row-actions">'
-              ;['pending', 'confirmed', 'waitlisted', 'cancelled'].forEach(function (st) {
-                html += '<button type="button" class="linkish" data-status="' + st + '">' + st + '</button> '
-              })
-              html += '</div></li>'
-            })
-            html += '</ul>'
-            list.innerHTML = html
-          })
-          .catch(function () {
-            msg.textContent = 'Network error'
-            msg.hidden = false
-          })
-      }
-
-      list.addEventListener('click', function (e) {
-        var btn = e.target.closest('[data-status]')
-        if (!btn) return
-        var li = btn.closest('li[data-id]')
-        if (!li) return
-        var id = li.getAttribute('data-id')
-        var status = btn.getAttribute('data-status')
-        fetch('/api/registrations/' + id + '/status', {
-          method: 'PATCH',
-          headers: {
-            Authorization: 'Bearer ' + token,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ status: status })
-        })
-          .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
-          .then(function (result) {
-            if (!result.ok) {
-              msg.textContent = result.data.message || 'Update failed'
-              msg.hidden = false
-              return
-            }
-            ok.textContent = 'Status updated to ' + status
-            ok.hidden = false
-            msg.hidden = true
-            load()
-          })
-          .catch(function () {
-            msg.textContent = 'Network error'
-            msg.hidden = false
-          })
-      })
-
-      load()
-    })()
-  </script>
+  <script src="/js/common.js"></script>
+  <script src="/js/participants.js"></script>
 </body>
 </html>

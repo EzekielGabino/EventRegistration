@@ -16,6 +16,7 @@ const userSchema = new mongoose.Schema(
       default: 'active',
     },
     phone: { type: String, default: '' },
+    avatar: { type: String, default: '', trim: true },
   },
   { timestamps: true }
 )

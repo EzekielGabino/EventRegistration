@@ -3,17 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Event Registration</title>
-  <link rel="stylesheet" href="/stylesheets/style.css" />
+  <title>Gatherly</title>
+    <%- include('../partials/theme-head') %>
+  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly11" />
 </head>
 <body>
   <%- include('../partials/navbar-public') %>
   <main class="main">
     <section class="hero">
-      <h1>Plan, publish, and join events</h1>
+      <img src="/images/gatherly-logo.svg" alt="" width="56" height="56" style="border-radius:14px;margin-bottom:12px" />
+      <h1>Gatherly</h1>
       <p>
-        A simple event registration system for organizers and participants.
-        Create events, manage seats, and track registrations in one place.
+        Plan, publish, and join events in one place.
+        Create events, manage seats, and track registrations for organizers and participants.
       </p>
       <div class="hero-actions">
         <a class="btn" href="/events">Browse events</a>
@@ -24,14 +26,17 @@
 
     <section class="features">
       <article class="feature-card">
+        <div class="feature-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>
         <h3>For participants</h3>
         <p>Browse published events, register in a few clicks, and manage your registration history.</p>
       </article>
       <article class="feature-card">
+        <div class="feature-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg></div>
         <h3>For organizers</h3>
         <p>Create events, control capacity, update status, and review participant lists with live stats.</p>
       </article>
       <article class="feature-card">
+        <div class="feature-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2"/></svg></div>
         <h3>For admins</h3>
         <p>Manage users and roles, moderate events, and oversee registrations across the system.</p>
       </article>

@@ -3,130 +3,148 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>My Events - Event Registration</title>
-  <link rel="stylesheet" href="/stylesheets/style.css" />
+  <title>My Events - Gatherly</title>
+  <%- include('../partials/theme-head') %>
+  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly11" />
 </head>
 <body>
   <%- include('../partials/navbar-auth') %>
-  <main class="main">
-    <h1>My events</h1>
-    <p><a class="btn" href="/organizer/events/new">Create event</a></p>
+  <main class="main wide">
+    <div class="section-header">
+      <div>
+        <h1 class="page-title">
+          <span class="title-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg></span>
+          My events
+        </h1>
+        <p class="page-lead meta">Create, publish, and manage your events.</p>
+      </div>
+      <a class="btn" href="/organizer/events/new">
+        <span class="btn-ico" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>
+        Create event
+      </a>
+    </div>
+
     <p id="msg" class="msg" hidden></p>
-    <div id="list">Loading...</div>
+    <% if (typeof error !== 'undefined' && error) { %>
+      <p class="msg"><%= error %></p>
+    <% } %>
+
+    <% var sc = statusCounts || {} %>
+    <div class="filter-chips">
+      <a class="chip <%= !(filters && filters.status) ? 'is-active' : '' %>" href="/organizer/events">All <span><%= sc.all || 0 %></span></a>
+      <a class="chip <%= filters && filters.status === 'draft' ? 'is-active' : '' %>" href="/organizer/events?status=draft">Draft <span><%= sc.draft || 0 %></span></a>
+      <a class="chip <%= filters && filters.status === 'published' ? 'is-active' : '' %>" href="/organizer/events?status=published">Published <span><%= sc.published || 0 %></span></a>
+      <a class="chip <%= filters && filters.status === 'completed' ? 'is-active' : '' %>" href="/organizer/events?status=completed">Completed <span><%= sc.completed || 0 %></span></a>
+      <a class="chip <%= filters && filters.status === 'cancelled' ? 'is-active' : '' %>" href="/organizer/events?status=cancelled">Cancelled <span><%= sc.cancelled || 0 %></span></a>
+    </div>
+
+    <form method="GET" action="/organizer/events" class="filter-row">
+      <% if (filters && filters.status) { %><input type="hidden" name="status" value="<%= filters.status %>" /><% } %>
+      <input name="keyword" placeholder="Search title or location" value="<%= (filters && filters.keyword) || '' %>" />
+      <button type="submit" class="btn btn-sm btn-secondary">Search</button>
+      <a class="btn btn-sm btn-secondary" href="/organizer/events">Clear</a>
+    </form>
+
+    <% if (!events || events.length === 0) { %>
+      <div class="empty-state">
+        <p>No events match this filter.</p>
+        <a class="btn" href="/organizer/events/new">Create event</a>
+      </div>
+    <% } else { %>
+      <div class="data-table-wrap">
+        <table class="data-table org-events-table" id="list">
+          <thead>
+            <tr>
+              <th>Event</th>
+              <th>When</th>
+              <th>Status</th>
+              <th>Seats</th>
+              <th>Registrations</th>
+              <th>Manage</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% events.forEach(function (ev) {
+              var rs = ev.regStats || {}
+              var imgSrc = (ev.image && String(ev.image).trim()) ? ev.image : '/images/default-event.png'
+            %>
+              <tr data-id="<%= ev._id %>">
+                <td>
+                  <div class="org-event-cell">
+                    <img class="org-event-thumb" src="<%= imgSrc %>" alt="" onerror="this.onerror=null;this.src='/images/default-event.png';" />
+                    <div>
+                      <strong><%= ev.title %></strong>
+                      <p class="meta" style="margin:2px 0 0"><%= ev.location || '' %></p>
+                    </div>
+                  </div>
+                </td>
+                <td class="meta"><%= formatDate(ev.date) %></td>
+                <td><span class="badge badge-<%= ev.status %>"><%= ev.status %></span></td>
+                <td class="meta"><%= rs.active || 0 %> / <%= ev.capacity %> · <span class="seats-left"><%= ev.remainingSeats %> left</span></td>
+                <td class="meta">
+                  <span title="Confirmed">C <%= rs.confirmed || 0 %></span> ·
+                  <span title="Pending">P <%= rs.pending || 0 %></span> ·
+                  <span title="Waitlisted">W <%= rs.waitlisted || 0 %></span>
+                </td>
+                <td>
+                  <div class="action-grid">
+                    <a class="action-chip" href="/organizer/events/<%= ev._id %>/overview" title="Overview">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                      Overview
+                    </a>
+                    <a class="action-chip" href="/organizer/events/<%= ev._id %>/participants" title="Participants">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                      Participants
+                    </a>
+                    <a class="action-chip" href="/organizer/events/<%= ev._id %>/check-in" title="Check-in">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                      Check-in
+                    </a>
+                    <a class="action-chip" href="/organizer/events/<%= ev._id %>/edit" title="Edit">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+                      Edit
+                    </a>
+                    <a class="action-chip" href="/events/<%= ev._id %>" title="Public page">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                      Public
+                    </a>
+                    <button type="button" class="action-chip" data-action="duplicate">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                      Duplicate
+                    </button>
+                    <% if (ev.status !== 'published') { %>
+                      <button type="button" class="action-chip action-chip-primary" data-action="publish">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                        Publish
+                      </button>
+                    <% } %>
+                    <% if (ev.status === 'published') { %>
+                      <button type="button" class="action-chip" data-action="draft">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+                        Unpublish
+                      </button>
+                      <button type="button" class="action-chip" data-action="complete">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                        Complete
+                      </button>
+                    <% } %>
+                    <% if (ev.status !== 'cancelled') { %>
+                      <button type="button" class="action-chip action-chip-danger" data-action="cancel">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                        Cancel
+                      </button>
+                    <% } %>
+                  </div>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
   </main>
   <%- include('../partials/footer') %>
-  <script>
-    ;(function () {
-      var token = localStorage.getItem('token')
-      var msg = document.getElementById('msg')
-      var list = document.getElementById('list')
-      if (!token) {
-        window.location.href = '/login'
-        return
-      }
-
-      function escapeHtml(s) {
-        return String(s)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-      }
-
-      function load() {
-        fetch('/api/events/mine', {
-          headers: { Authorization: 'Bearer ' + token }
-        })
-          .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
-          .then(function (result) {
-            if (!result.ok) {
-              msg.textContent = result.data.message || 'Failed to load events'
-              msg.hidden = false
-              list.textContent = ''
-              if (result.data.message === 'Not authenticated' || result.data.message === 'Forbidden for this role') {
-                setTimeout(function () { window.location.href = '/login' }, 1000)
-              }
-              return
-            }
-            var events = result.data.events || []
-            if (!events.length) {
-              list.innerHTML = '<p>No events yet.</p>'
-              return
-            }
-            var html = '<ul class="event-list">'
-            events.forEach(function (ev) {
-              html += '<li data-id="' + ev._id + '">'
-              html += '<strong>' + escapeHtml(ev.title) + '</strong>'
-              html += ' <span class="meta">[' + escapeHtml(ev.status) + ']</span>'
-              html += '<div class="meta">' + escapeHtml(ev.location || '') + ' · ' + (ev.date ? new Date(ev.date).toLocaleString() : '') + '</div>'
-              html += '<div class="row-actions">'
-              html += '<a href="/events/' + ev._id + '">View</a> '
-              html += '<a href="/organizer/events/' + ev._id + '/edit">Edit</a> '
-              html += '<a href="/organizer/events/' + ev._id + '/participants">Participants</a> '
-              html += '<button type="button" class="linkish" data-action="publish">Publish</button> '
-              html += '<button type="button" class="linkish" data-action="draft">Draft</button> '
-              html += '<button type="button" class="linkish" data-action="complete">Complete</button> '
-              html += '<button type="button" class="linkish" data-action="cancel">Cancel</button>'
-              html += '</div></li>'
-            })
-            html += '</ul>'
-            list.innerHTML = html
-          })
-          .catch(function () {
-            msg.textContent = 'Network error'
-            msg.hidden = false
-          })
-      }
-
-      list.addEventListener('click', function (e) {
-        var btn = e.target.closest('[data-action]')
-        if (!btn) return
-        var li = btn.closest('li[data-id]')
-        if (!li) return
-        var id = li.getAttribute('data-id')
-        var action = btn.getAttribute('data-action')
-        var statusMap = {
-          publish: 'published',
-          draft: 'draft',
-          complete: 'completed',
-          cancel: 'cancelled'
-        }
-        var status = statusMap[action]
-        if (!status) return
-
-        var url = action === 'cancel'
-          ? '/api/events/' + id + '/cancel'
-          : '/api/events/' + id + '/status'
-        var options = {
-          method: action === 'cancel' ? 'POST' : 'PATCH',
-          headers: {
-            Authorization: 'Bearer ' + token,
-            'Content-Type': 'application/json'
-          }
-        }
-        if (action !== 'cancel') {
-          options.body = JSON.stringify({ status: status })
-        }
-
-        fetch(url, options)
-          .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
-          .then(function (result) {
-            if (!result.ok) {
-              msg.textContent = result.data.message || 'Action failed'
-              msg.hidden = false
-              return
-            }
-            msg.hidden = true
-            load()
-          })
-          .catch(function () {
-            msg.textContent = 'Network error'
-            msg.hidden = false
-          })
-      })
-
-      load()
-    })()
-  </script>
+  <script src="/js/common.js"></script>
+  <script src="/js/organizer-events.js"></script>
 </body>
 </html>

@@ -3,79 +3,66 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Register - Event Registration</title>
-  <link rel="stylesheet" href="/stylesheets/style.css" />
+  <title>Register - Gatherly</title>
+  <%- include('../partials/theme-head') %>
+  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly11" />
 </head>
 <body>
   <%- include('../partials/navbar-public') %>
   <main class="main narrow">
-    <div class="card">
-      <h1 class="page-title">Create account</h1>
-      <p class="page-lead">Register as a participant, organizer, or admin for development.</p>
+    <div class="card auth-card">
+      <div class="auth-brand">
+        <img src="/images/gatherly-logo.svg" alt="Gatherly" width="48" height="48" />
+        <h1 class="page-title" style="margin:10px 0 4px">Create account</h1>
+        <p class="page-lead meta">Join as a participant or organizer.</p>
+      </div>
       <p id="msg" class="msg" hidden></p>
       <form id="registerForm">
         <label>
-          Name
+          <span class="label-with-ico">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            Name
+          </span>
           <input type="text" name="name" required />
         </label>
         <label>
-          Email
+          <span class="label-with-ico">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+            Email
+          </span>
           <input type="email" name="email" required />
         </label>
         <label>
-          Password
+          <span class="label-with-ico">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            Password
+          </span>
           <input type="password" name="password" required minlength="6" />
         </label>
         <label>
-          Role
+          <span class="label-with-ico">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+            Role
+          </span>
           <select name="role">
             <option value="participant">Participant</option>
             <option value="organizer">Organizer</option>
-            <option value="admin">Admin</option>
           </select>
         </label>
         <label>
           Phone (optional)
           <input type="text" name="phone" />
         </label>
-        <button type="submit">Register</button>
+        <button type="submit" class="btn btn-block">
+          <span class="btn-ico" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg></span>
+          Register
+        </button>
       </form>
       <p class="meta" style="margin-top:14px">Already have an account? <a href="/login">Login</a></p>
     </div>
   </main>
   <%- include('../partials/footer') %>
-  <script>
-    document.getElementById('registerForm').addEventListener('submit', async function (e) {
-      e.preventDefault()
-      var msg = document.getElementById('msg')
-      msg.hidden = true
-      var body = {
-        name: this.name.value,
-        email: this.email.value,
-        password: this.password.value,
-        role: this.role.value,
-        phone: this.phone.value
-      }
-      try {
-        var res = await fetch('/api/auth/register', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body)
-        })
-        var data = await res.json()
-        if (!res.ok) {
-          msg.textContent = data.message || 'Registration failed'
-          msg.hidden = false
-          return
-        }
-        localStorage.setItem('token', data.token)
-        localStorage.setItem('user', JSON.stringify(data.user))
-        window.location.href = '/dashboard'
-      } catch (err) {
-        msg.textContent = 'Network error'
-        msg.hidden = false
-      }
-    })
-  </script>
+  <script src="/js/common.js"></script>
+  <script src="/js/register.js"></script>
 </body>
 </html>

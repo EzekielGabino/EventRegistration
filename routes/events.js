@@ -1,8 +1,86 @@
 const express = require('express')
+const path = require('path')
+const fs = require('fs')
+const multer = require('multer')
 const Event = require('../models/Event')
 const { protect, authorize } = require('../middleware/auth')
 
 const router = express.Router()
+
+const uploadsDir = path.join(__dirname, '../public/uploads')
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true })
+}
+
+const storage = multer.diskStorage({
+  destination: function (req, file, cb) {
+    cb(null, uploadsDir)
+  },
+  filename: function (req, file, cb) {
+    const ext = path.extname(file.originalname || '').toLowerCase() || '.jpg'
+    const safeExt = ['.jpg', '.jpeg', '.png', '.gif', '.webp'].includes(ext) ? ext : '.jpg'
+    cb(null, 'event-' + Date.now() + '-' + Math.round(Math.random() * 1e6) + safeExt)
+  },
+})
+
+const upload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: function (req, file, cb) {
+    if (!file.mimetype || !file.mimetype.startsWith('image/')) {
+      return cb(new Error('Only image files are allowed'))
+    }
+    cb(null, true)
+  },
+})
+
+function parseSessions(raw) {
+  if (raw == null) return undefined
+  let list = raw
+  if (typeof raw === 'string') {
+    try {
+      list = JSON.parse(raw)
+    } catch (e) {
+      return []
+    }
+  }
+  if (!Array.isArray(list)) return []
+  return list
+    .map(function (s) {
+      if (!s || !String(s.title || '').trim()) return null
+      return {
+        title: String(s.title).trim(),
+        startTime: String(s.startTime || '').trim(),
+        endTime: String(s.endTime || '').trim(),
+        description: String(s.description || '').trim(),
+        speaker: String(s.speaker || '').trim(),
+      }
+    })
+    .filter(Boolean)
+}
+
+function parseSpeakers(raw) {
+  if (raw == null) return undefined
+  let list = raw
+  if (typeof raw === 'string') {
+    try {
+      list = JSON.parse(raw)
+    } catch (e) {
+      return []
+    }
+  }
+  if (!Array.isArray(list)) return []
+  return list
+    .map(function (s) {
+      if (!s || !String(s.name || '').trim()) return null
+      return {
+        name: String(s.name).trim(),
+        role: String(s.role || '').trim(),
+        bio: String(s.bio || '').trim(),
+      }
+    })
+    .filter(Boolean)
+}
 
 function parseEventBody(body) {
   const title = body.title != null ? String(body.title).trim() : undefined
@@ -13,8 +91,31 @@ function parseEventBody(body) {
   const registrationDeadline =
     body.registrationDeadline != null ? new Date(body.registrationDeadline) : undefined
   const status = body.status
+  const image =
+    body.image != null ? String(body.image).trim() : undefined
+  const sessions = body.sessions !== undefined ? parseSessions(body.sessions) : undefined
+  const speakers = body.speakers !== undefined ? parseSpeakers(body.speakers) : undefined
+  const ticketPrice =
+    body.ticketPrice != null && body.ticketPrice !== ''
+      ? Number(body.ticketPrice)
+      : undefined
+  const currency =
+    body.currency != null ? String(body.currency).trim().toUpperCase() || 'USD' : undefined
 
-  return { title, description, location, capacity, date, registrationDeadline, status }
+  return {
+    title,
+    description,
+    location,
+    capacity,
+    date,
+    registrationDeadline,
+    status,
+    image,
+    sessions,
+    speakers,
+    ticketPrice,
+    currency,
+  }
 }
 
 function validateCreate(fields) {
@@ -57,6 +158,25 @@ router.get('/', async (req, res) => {
     res.status(500).json({ message: 'Failed to list events' })
   }
 })
+
+
+router.post(
+  '/upload-image',
+  protect,
+  authorize('organizer', 'admin'),
+  function (req, res) {
+    upload.single('image')(req, res, function (err) {
+      if (err) {
+        return res.status(400).json({ message: err.message || 'Upload failed' })
+      }
+      if (!req.file) {
+        return res.status(400).json({ message: 'No image file provided' })
+      }
+      const url = '/uploads/' + req.file.filename
+      res.status(201).json({ message: 'Image uploaded', url })
+    })
+  }
+)
 
 router.get('/mine', protect, authorize('organizer', 'admin'), async (req, res) => {
   try {
@@ -108,7 +228,7 @@ router.get('/:id', async (req, res) => {
   }
 })
 
-router.post('/', protect, authorize('organizer', 'admin'), async (req, res) => {
+router.post('/', protect, authorize('organizer'), async (req, res) => {
   try {
     const fields = parseEventBody(req.body)
     const errMsg = validateCreate(fields)
@@ -124,8 +244,13 @@ router.post('/', protect, authorize('organizer', 'admin'), async (req, res) => {
       location: fields.location,
       capacity: fields.capacity,
       registrationDeadline: fields.registrationDeadline,
+      image: fields.image || '',
       organizerId: req.user._id,
       status,
+      sessions: fields.sessions || [],
+      speakers: fields.speakers || [],
+      ticketPrice: fields.ticketPrice != null && !Number.isNaN(fields.ticketPrice) ? Math.max(0, fields.ticketPrice) : 0,
+      currency: fields.currency || 'USD',
     })
 
     res.status(201).json({ message: 'Event created', event })
@@ -182,6 +307,15 @@ router.put('/:id', protect, authorize('organizer', 'admin'), async (req, res) =>
       }
       event.status = fields.status
     }
+    if (fields.image !== undefined) {
+      event.image = fields.image || ''
+    }
+    if (fields.sessions !== undefined) {
+      event.sessions = fields.sessions
+    }
+    if (fields.speakers !== undefined) {
+      event.speakers = fields.speakers
+    }
 
     await event.save()
     res.json({ message: 'Event updated', event })
@@ -214,6 +348,53 @@ router.patch('/:id/status', protect, authorize('organizer', 'admin'), async (req
   } catch (err) {
     console.log(err)
     res.status(500).json({ message: 'Failed to update status' })
+  }
+})
+
+
+router.post('/:id/duplicate', protect, authorize('organizer'), async (req, res) => {
+  try {
+    const source = await Event.findById(req.params.id)
+    if (!source) {
+      return res.status(404).json({ message: 'Event not found' })
+    }
+    const isOwner = String(source.organizerId) === String(req.user._id)
+    if (!isOwner && req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Not your event' })
+    }
+
+    const copy = await Event.create({
+      title: source.title + ' (Copy)',
+      description: source.description || '',
+      date: source.date,
+      location: source.location,
+      capacity: source.capacity,
+      registrationDeadline: source.registrationDeadline,
+      image: source.image || '',
+      organizerId: req.user.role === 'admin' ? source.organizerId : req.user._id,
+      status: 'draft',
+      sessions: (source.sessions || []).map(function (s) {
+        return {
+          title: s.title,
+          startTime: s.startTime || '',
+          endTime: s.endTime || '',
+          description: s.description || '',
+          speaker: s.speaker || '',
+        }
+      }),
+      speakers: (source.speakers || []).map(function (s) {
+        return {
+          name: s.name,
+          role: s.role || '',
+          bio: s.bio || '',
+        }
+      }),
+    })
+
+    res.status(201).json({ message: 'Event duplicated as draft', event: copy })
+  } catch (err) {
+    console.log(err)
+    res.status(500).json({ message: 'Failed to duplicate event' })
   }
 })
 

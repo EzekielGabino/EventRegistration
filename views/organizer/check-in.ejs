@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Check-in - <%= event.title %></title>
+  <%- include('../partials/theme-head') %>
+  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly11" />
+</head>
+<body>
+  <%- include('../partials/navbar-auth') %>
+  <main class="main wide">
+    <p class="back-link"><a href="/organizer/events/<%= event._id %>/participants">← Participants</a></p>
+    <div class="section-header">
+      <div>
+        <h1 class="page-title">Check-in</h1>
+        <p class="page-lead meta"><%= event.title %></p>
+      </div>
+      <a class="btn btn-sm btn-secondary" href="/organizer/events/<%= event._id %>/participants">Participant list</a>
+    </div>
+
+    <p id="msg" class="msg" hidden></p>
+    <p id="ok" class="ok" hidden></p>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-label">Expected</span>
+        <span class="stat-value"><%= stats.total %></span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Checked in</span>
+        <span class="stat-value"><%= stats.checkedIn %></span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Remaining</span>
+        <span class="stat-value"><%= stats.remaining %></span>
+      </div>
+    </div>
+
+    <div class="card checkin-panel">
+      <h2 class="action-title">Enter check-in code</h2>
+      <p class="meta">Ask the participant for their registration QR code or 12-character code.</p>
+      <form id="checkInForm" class="checkin-form">
+        <input type="text" id="checkInCode" name="code" placeholder="e.g. A1B2C3D4E5F6" autocomplete="off" required />
+        <button type="submit" class="btn">Check in</button>
+      </form>
+      <div id="checkInResult" class="checkin-result" hidden></div>
+    </div>
+
+    <% if (registrations && registrations.length) { %>
+      <div class="data-table-wrap" style="margin-top:20px">
+        <table class="data-table" id="checkInList">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Status</th>
+              <th>Check-in</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% registrations.forEach(function (r) { %>
+              <% var u = r.userId || {} %>
+              <tr data-id="<%= r._id %>">
+                <td><strong><%= u.name || 'User' %></strong></td>
+                <td class="meta"><%= u.email || '' %></td>
+                <td><span class="badge badge-<%= r.status %>"><%= r.status %></span></td>
+                <td>
+                  <% if (r.checkedIn) { %>
+                    <span class="badge badge-confirmed">Checked in</span>
+                  <% } else { %>
+                    <span class="badge badge-pending">Not checked in</span>
+                  <% } %>
+                </td>
+                <td>
+                  <% if (r.checkedIn) { %>
+                    <button type="button" class="linkish" data-action="uncheck">Undo</button>
+                  <% } else { %>
+                    <button type="button" class="btn btn-sm" data-action="check">Check in</button>
+                  <% } %>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } else { %>
+      <div class="empty-state"><p>No active registrations for this event.</p></div>
+    <% } %>
+  </main>
+  <%- include('../partials/footer') %>
+  <script src="/js/common.js"></script>
+  <script src="/js/check-in.js"></script>
+</body>
+</html>

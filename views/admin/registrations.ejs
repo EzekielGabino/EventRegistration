@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>All Registrations - Gatherly</title>
+  <%- include('../partials/theme-head') %>
+  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly11" />
+</head>
+<body>
+  <%- include('../partials/navbar-auth') %>
+  <main class="main wide">
+    <p class="back-link"><a href="/admin">← Admin panel</a></p>
+    <div class="section-header">
+      <div>
+        <h1 class="page-title">
+          <span class="title-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>
+          All registrations
+        </h1>
+        <p class="page-lead meta">System-wide registration browser (latest 200).</p>
+      </div>
+    </div>
+
+    <% if (typeof error !== 'undefined' && error) { %>
+      <p class="msg"><%= error %></p>
+    <% } %>
+
+    <div class="stats-grid compact-stats">
+      <div class="stat-card"><span class="stat-label">All</span><span class="stat-value"><%= counts.all || 0 %></span></div>
+      <div class="stat-card"><span class="stat-label">Confirmed</span><span class="stat-value"><%= counts.confirmed || 0 %></span></div>
+      <div class="stat-card"><span class="stat-label">Pending</span><span class="stat-value"><%= counts.pending || 0 %></span></div>
+      <div class="stat-card"><span class="stat-label">Waitlisted</span><span class="stat-value"><%= counts.waitlisted || 0 %></span></div>
+      <div class="stat-card"><span class="stat-label">Cancelled</span><span class="stat-value"><%= counts.cancelled || 0 %></span></div>
+    </div>
+
+    <div class="filter-chips">
+      <a class="chip <%= !(filters && filters.status) ? 'is-active' : '' %>" href="/admin/registrations">All</a>
+      <a class="chip <%= filters && filters.status === 'confirmed' ? 'is-active' : '' %>" href="/admin/registrations?status=confirmed">Confirmed</a>
+      <a class="chip <%= filters && filters.status === 'pending' ? 'is-active' : '' %>" href="/admin/registrations?status=pending">Pending</a>
+      <a class="chip <%= filters && filters.status === 'waitlisted' ? 'is-active' : '' %>" href="/admin/registrations?status=waitlisted">Waitlisted</a>
+      <a class="chip <%= filters && filters.status === 'cancelled' ? 'is-active' : '' %>" href="/admin/registrations?status=cancelled">Cancelled</a>
+    </div>
+
+    <form method="GET" action="/admin/registrations" class="filter-row">
+      <% if (filters && filters.status) { %><input type="hidden" name="status" value="<%= filters.status %>" /><% } %>
+      <input name="keyword" placeholder="Search name, email, or event" value="<%= (filters && filters.keyword) || '' %>" />
+      <button type="submit" class="btn btn-sm btn-secondary">Search</button>
+      <a class="btn btn-sm btn-secondary" href="/admin/registrations">Clear</a>
+    </form>
+
+    <% if (!registrations || !registrations.length) { %>
+      <div class="empty-state"><p>No registrations found.</p></div>
+    <% } else { %>
+      <div class="data-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Participant</th>
+              <th>Event</th>
+              <th>Status</th>
+              <th>Registered</th>
+              <th>Notes</th>
+              <th>Check-in</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% registrations.forEach(function (r) {
+              var u = r.userId || {}
+              var ev = r.eventId || {}
+              var uav = (u.avatar && String(u.avatar).trim()) ? u.avatar : '/images/default-avatar.png'
+            %>
+              <tr>
+                <td>
+                  <div class="user-cell">
+                    <span class="avatar-wrap sm"><img src="<%= uav %>" alt="" width="28" height="28" onerror="this.onerror=null;this.src='/images/default-avatar.png';" /></span>
+                    <div>
+                      <strong><%= u.name || 'User' %></strong>
+                      <p class="meta" style="margin:0"><%= u.email || '' %></p>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <% if (ev._id) { %>
+                    <a href="/events/<%= ev._id %>"><strong><%= ev.title || 'Event' %></strong></a>
+                    <p class="meta" style="margin:2px 0 0"><%= formatDate(ev.date) %></p>
+                  <% } else { %>
+                    <span class="meta">—</span>
+                  <% } %>
+                </td>
+                <td><span class="badge badge-<%= r.status %>"><%= r.status %></span></td>
+                <td class="meta"><%= formatDate(r.registeredAt) %></td>
+                <td class="meta"><%= r.notes ? r.notes : '—' %></td>
+                <td>
+                  <% if (r.checkedIn) { %>
+                    <span class="badge badge-confirmed">Yes</span>
+                  <% } else { %>
+                    <span class="meta">No</span>
+                  <% } %>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </main>
+  <%- include('../partials/footer') %>
+  <script src="/js/common.js"></script>
+</body>
+</html>

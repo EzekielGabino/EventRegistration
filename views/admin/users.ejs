@@ -3,239 +3,119 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Admin Users - Event Registration</title>
-  <link rel="stylesheet" href="/stylesheets/style.css" />
+  <title>Admin Users - Gatherly</title>
+  <%- include('../partials/theme-head') %>
+  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly11" />
 </head>
 <body>
   <%- include('../partials/navbar-auth') %>
-  <main class="main">
-    <p><a href="/admin">Back to admin</a></p>
-    <h1>Users</h1>
+  <main class="main wide">
+    <p class="back-link"><a href="/admin">← Admin panel</a></p>
+    <div class="section-header">
+      <div>
+        <h1 class="page-title">
+          <span class="title-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span>
+          Users
+        </h1>
+        <p class="page-lead meta">Create accounts, assign roles, suspend or reactivate users.</p>
+      </div>
+    </div>
+
     <p id="msg" class="msg" hidden></p>
     <p id="ok" class="ok" hidden></p>
+    <% if (typeof error !== 'undefined' && error) { %>
+      <p class="msg"><%= error %></p>
+    <% } %>
 
-    <h2>Create user</h2>
-    <form id="createForm" class="narrow-form">
-      <label>Name <input name="name" required /></label>
-      <label>Email <input type="email" name="email" required /></label>
-      <label>Password <input type="password" name="password" required minlength="6" /></label>
-      <label>Role
-        <select name="role">
-          <option value="participant">participant</option>
-          <option value="organizer">organizer</option>
-          <option value="admin">admin</option>
-        </select>
-      </label>
-      <label>Phone <input name="phone" /></label>
-      <button type="submit">Create</button>
-    </form>
+    <div class="card" style="margin-bottom:20px">
+      <h2 class="action-title">Create user</h2>
+      <form id="createForm" class="create-user-form">
+        <label>Name <input name="name" required /></label>
+        <label>Email <input type="email" name="email" required /></label>
+        <label>Password <input type="password" name="password" required minlength="6" /></label>
+        <label>Role
+          <select name="role">
+            <option value="participant">participant</option>
+            <option value="organizer">organizer</option>
+            <option value="admin">admin</option>
+          </select>
+        </label>
+        <label>Phone <input name="phone" /></label>
+        <button type="submit" class="btn">Create</button>
+      </form>
+    </div>
 
-    <h2>All users</h2>
-    <form id="filterForm" class="filter-row">
-      <input name="keyword" placeholder="Search name or email" />
+    <form method="GET" action="/admin/users" class="filter-row">
+      <input name="keyword" placeholder="Search name or email" value="<%= filters.keyword || '' %>" />
       <select name="role">
         <option value="">All roles</option>
-        <option value="admin">admin</option>
-        <option value="organizer">organizer</option>
-        <option value="participant">participant</option>
+        <% ['admin', 'organizer', 'participant'].forEach(function (r) { %>
+          <option value="<%= r %>" <%= filters.role === r ? 'selected' : '' %>><%= r %></option>
+        <% }) %>
       </select>
       <select name="status">
         <option value="">All status</option>
-        <option value="active">active</option>
-        <option value="suspended">suspended</option>
+        <% ['active', 'suspended'].forEach(function (s) { %>
+          <option value="<%= s %>" <%= filters.status === s ? 'selected' : '' %>><%= s %></option>
+        <% }) %>
       </select>
-      <button type="submit">Filter</button>
+      <button type="submit" class="btn btn-sm btn-secondary">Filter</button>
+      <a class="btn btn-sm btn-secondary" href="/admin/users">Clear</a>
     </form>
-    <div id="list">Loading...</div>
+
+    <% if (!users || users.length === 0) { %>
+      <div class="empty-state"><p>No users found.</p></div>
+    <% } else { %>
+      <div class="data-table-wrap">
+        <table class="data-table" id="list">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% users.forEach(function (u) { %>
+              <tr data-id="<%= u._id %>">
+                <td>
+                  <div class="user-cell">
+                    <% var uav = (u.avatar && String(u.avatar).trim()) ? u.avatar : '/images/default-avatar.png' %>
+                    <span class="avatar-wrap sm"><img src="<%= uav %>" alt="" width="28" height="28" onerror="this.onerror=null;this.src='/images/default-avatar.png';" /></span>
+                    <strong><%= u.name %></strong>
+                  </div>
+                </td>
+                <td class="meta"><%= u.email %></td>
+                <td>
+                  <select data-field="role" class="inline-select">
+                    <% ['participant', 'organizer', 'admin'].forEach(function (r) { %>
+                      <option value="<%= r %>" <%= u.role === r ? 'selected' : '' %>><%= r %></option>
+                    <% }) %>
+                  </select>
+                </td>
+                <td><span class="badge badge-<%= u.status %>"><%= u.status %></span></td>
+                <td>
+                  <div class="row-actions">
+                    <button type="button" class="btn btn-sm btn-secondary" data-action="save-role">Save role</button>
+                    <% if (u.status === 'active') { %>
+                      <button type="button" class="linkish danger" data-action="suspend">Suspend</button>
+                    <% } else { %>
+                      <button type="button" class="linkish" data-action="reactivate">Reactivate</button>
+                    <% } %>
+                    <button type="button" class="linkish danger" data-action="delete">Delete</button>
+                  </div>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
   </main>
   <%- include('../partials/footer') %>
-  <script>
-    ;(function () {
-      var token = localStorage.getItem('token')
-      var user = null
-      try { user = JSON.parse(localStorage.getItem('user') || 'null') } catch (e) {}
-      if (!token || !user || user.role !== 'admin') {
-        window.location.href = '/login'
-        return
-      }
-      var msg = document.getElementById('msg')
-      var ok = document.getElementById('ok')
-      var list = document.getElementById('list')
-
-      function escapeHtml(s) {
-        return String(s)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-      }
-
-      function load(qs) {
-        msg.hidden = true
-        fetch('/api/admin/users' + (qs ? '?' + qs : ''), {
-          headers: { Authorization: 'Bearer ' + token }
-        })
-          .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
-          .then(function (result) {
-            if (!result.ok) {
-              msg.textContent = result.data.message || 'Failed to load users'
-              msg.hidden = false
-              list.textContent = ''
-              return
-            }
-            var users = result.data.users || []
-            if (!users.length) {
-              list.innerHTML = '<p>No users found.</p>'
-              return
-            }
-            var html = '<ul class="event-list">'
-            users.forEach(function (u) {
-              html += '<li data-id="' + u._id + '">'
-              html += '<strong>' + escapeHtml(u.name) + '</strong> '
-              html += '<span class="meta">' + escapeHtml(u.email) + ' · ' + escapeHtml(u.role) + ' · ' + escapeHtml(u.status) + '</span>'
-              html += '<div class="row-actions">'
-              html += '<select data-field="role">'
-              ;['participant', 'organizer', 'admin'].forEach(function (r) {
-                html += '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>' + r + '</option>'
-              })
-              html += '</select> '
-              html += '<button type="button" class="linkish" data-action="save-role">Save role</button> '
-              if (u.status === 'active') {
-                html += '<button type="button" class="linkish" data-action="suspend">Suspend</button> '
-              } else {
-                html += '<button type="button" class="linkish" data-action="reactivate">Reactivate</button> '
-              }
-              html += '<button type="button" class="linkish" data-action="delete">Delete</button>'
-              html += '</div></li>'
-            })
-            html += '</ul>'
-            list.innerHTML = html
-          })
-          .catch(function () {
-            msg.textContent = 'Network error'
-            msg.hidden = false
-          })
-      }
-
-      document.getElementById('createForm').addEventListener('submit', function (e) {
-        e.preventDefault()
-        ok.hidden = true
-        msg.hidden = true
-        var body = {
-          name: this.name.value,
-          email: this.email.value,
-          password: this.password.value,
-          role: this.role.value,
-          phone: this.phone.value
-        }
-        fetch('/api/admin/users', {
-          method: 'POST',
-          headers: {
-            Authorization: 'Bearer ' + token,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify(body)
-        })
-          .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
-          .then(function (result) {
-            if (!result.ok) {
-              msg.textContent = result.data.message || 'Create failed'
-              msg.hidden = false
-              return
-            }
-            ok.textContent = 'User created'
-            ok.hidden = false
-            e.target.reset()
-            load()
-          })
-          .catch(function () {
-            msg.textContent = 'Network error'
-            msg.hidden = false
-          })
-      })
-
-      document.getElementById('filterForm').addEventListener('submit', function (e) {
-        e.preventDefault()
-        var p = new URLSearchParams()
-        if (this.keyword.value.trim()) p.set('keyword', this.keyword.value.trim())
-        if (this.role.value) p.set('role', this.role.value)
-        if (this.status.value) p.set('status', this.status.value)
-        load(p.toString())
-      })
-
-      list.addEventListener('click', function (e) {
-        var btn = e.target.closest('[data-action]')
-        if (!btn) return
-        var li = btn.closest('li[data-id]')
-        if (!li) return
-        var id = li.getAttribute('data-id')
-        var action = btn.getAttribute('data-action')
-
-        if (action === 'save-role') {
-          var role = li.querySelector('[data-field="role"]').value
-          fetch('/api/admin/users/' + id, {
-            method: 'PUT',
-            headers: {
-              Authorization: 'Bearer ' + token,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ role: role })
-          })
-            .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
-            .then(function (result) {
-              if (!result.ok) {
-                msg.textContent = result.data.message || 'Update failed'
-                msg.hidden = false
-                return
-              }
-              ok.textContent = 'Role updated'
-              ok.hidden = false
-              load()
-            })
-          return
-        }
-
-        if (action === 'suspend' || action === 'reactivate') {
-          fetch('/api/admin/users/' + id + '/' + action, {
-            method: 'POST',
-            headers: { Authorization: 'Bearer ' + token }
-          })
-            .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
-            .then(function (result) {
-              if (!result.ok) {
-                msg.textContent = result.data.message || 'Action failed'
-                msg.hidden = false
-                return
-              }
-              ok.textContent = result.data.message
-              ok.hidden = false
-              load()
-            })
-          return
-        }
-
-        if (action === 'delete') {
-          if (!confirm('Delete this user?')) return
-          fetch('/api/admin/users/' + id, {
-            method: 'DELETE',
-            headers: { Authorization: 'Bearer ' + token }
-          })
-            .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
-            .then(function (result) {
-              if (!result.ok) {
-                msg.textContent = result.data.message || 'Delete failed'
-                msg.hidden = false
-                return
-              }
-              ok.textContent = 'User deleted'
-              ok.hidden = false
-              load()
-            })
-        }
-      })
-
-      load()
-    })()
-  </script>
+  <script src="/js/common.js"></script>
+  <script src="/js/admin-users.js"></script>
 </body>
 </html>

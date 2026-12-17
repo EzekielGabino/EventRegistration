@@ -3,60 +3,45 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Login - Event Registration</title>
-  <link rel="stylesheet" href="/stylesheets/style.css" />
+  <title>Login - Gatherly</title>
+  <%- include('../partials/theme-head') %>
+  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly11" />
 </head>
 <body>
   <%- include('../partials/navbar-public') %>
   <main class="main narrow">
-    <div class="card">
-      <h1 class="page-title">Login</h1>
-      <p class="page-lead">Sign in to manage events or your registrations.</p>
+    <div class="card auth-card">
+      <div class="auth-brand">
+        <img src="/images/gatherly-logo.svg" alt="Gatherly" width="48" height="48" />
+        <h1 class="page-title" style="margin:10px 0 4px">Login</h1>
+        <p class="page-lead meta">Sign in to manage events or your registrations.</p>
+      </div>
       <p id="msg" class="msg" hidden></p>
       <form id="loginForm">
         <label>
-          Email
-          <input type="email" name="email" required />
+          <span class="label-with-ico">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+            Email
+          </span>
+          <input type="email" name="email" required autocomplete="username" />
         </label>
         <label>
-          Password
-          <input type="password" name="password" required minlength="6" />
+          <span class="label-with-ico">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            Password
+          </span>
+          <input type="password" name="password" required minlength="6" autocomplete="current-password" />
         </label>
-        <button type="submit">Login</button>
+        <button type="submit" class="btn btn-block">
+          <span class="btn-ico" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg></span>
+          Login
+        </button>
       </form>
       <p class="meta" style="margin-top:14px">No account? <a href="/register">Register</a></p>
     </div>
   </main>
   <%- include('../partials/footer') %>
-  <script>
-    document.getElementById('loginForm').addEventListener('submit', async function (e) {
-      e.preventDefault()
-      var msg = document.getElementById('msg')
-      msg.hidden = true
-      var body = {
-        email: this.email.value,
-        password: this.password.value
-      }
-      try {
-        var res = await fetch('/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body)
-        })
-        var data = await res.json()
-        if (!res.ok) {
-          msg.textContent = data.message || 'Login failed'
-          msg.hidden = false
-          return
-        }
-        localStorage.setItem('token', data.token)
-        localStorage.setItem('user', JSON.stringify(data.user))
-        window.location.href = '/dashboard'
-      } catch (err) {
-        msg.textContent = 'Network error'
-        msg.hidden = false
-      }
-    })
-  </script>
+  <script src="/js/common.js"></script>
+  <script src="/js/login.js"></script>
 </body>
 </html>

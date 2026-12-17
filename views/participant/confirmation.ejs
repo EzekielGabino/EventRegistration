@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Registration confirmed - Gatherly</title>
+  <%- include('../partials/theme-head') %>
+  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly11" />
+</head>
+<body>
+  <%- include('../partials/navbar-auth') %>
+  <main class="main narrow">
+    <div class="confirm-card card">
+      <div class="confirm-icon ok-icon" aria-hidden="true">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
+      </div>
+      <h1 class="page-title" style="text-align:center">You're registered</h1>
+      <p class="meta" style="text-align:center;margin-bottom:20px">
+        Status: <span class="badge badge-<%= registration.status %>"><%= registration.status %></span>
+      </p>
+
+      <% var ev = event || {} %>
+      <% var imgSrc = (ev.image && String(ev.image).trim()) ? ev.image : '/images/default-event.png' %>
+      <div class="confirm-event">
+        <img class="confirm-thumb" src="<%= imgSrc %>" alt="" onerror="this.onerror=null;this.src='/images/default-event.png';" />
+        <div>
+          <h2 style="margin:0 0 6px;font-size:1.1rem"><%= ev.title || 'Event' %></h2>
+          <p class="meta" style="margin:0"><%= formatDate(ev.date) %></p>
+          <p class="meta" style="margin:4px 0 0"><%= ev.location || '' %></p>
+        </div>
+      </div>
+
+      <% if (registration.notes) { %>
+        <p class="meta" style="margin-top:14px"><strong>Your note:</strong> <%= registration.notes %></p>
+      <% } %>
+      <% if (registration.paymentStatus && registration.paymentStatus !== 'not_required') { %>
+        <p class="meta" style="margin-top:10px">Payment: <span class="badge badge-<%= registration.paymentStatus %>"><%= registration.paymentStatus %></span>
+        <% if (registration.amountDue) { %> · <%= registration.amountDue.toFixed ? registration.amountDue.toFixed(2) : registration.amountDue %><% } %>
+        </p>
+      <% } %>
+
+      <% if (registration.checkInCode && registration.status !== 'cancelled') { %>
+        <div class="confirm-qr">
+          <canvas id="confirmQr" width="180" height="180"></canvas>
+          <p class="code-label"><%= registration.checkInCode %></p>
+          <p class="meta">Show this QR at the entrance.</p>
+        </div>
+      <% } %>
+
+      <div class="confirm-actions">
+        <a class="btn" href="/events/<%= ev._id || '' %>">View event</a>
+        <a class="btn btn-secondary" href="/my-registrations">My registrations</a>
+      </div>
+    </div>
+  </main>
+  <%- include('../partials/footer') %>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+  <script src="/js/common.js"></script>
+  <script>
+    (function () {
+      var canvas = document.getElementById('confirmQr')
+      <% if (registration.checkInCode && registration.status !== 'cancelled') { %>
+      if (canvas && window.QRCode) {
+        QRCode.toCanvas(canvas, '<%= registration.checkInCode %>', { width: 180, margin: 1 }, function () {})
+      }
+      <% } %>
+    })()
+  </script>
+</body>
+</html>

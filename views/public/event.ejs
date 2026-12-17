@@ -3,157 +3,261 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Event - Event Registration</title>
-  <link rel="stylesheet" href="/stylesheets/style.css" />
+  <title><%= event.title %> - Gatherly</title>
+  <%- include('../partials/theme-head') %>
+  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly11" />
 </head>
 <body>
-  <div id="nav-public" hidden><%- include('../partials/navbar-public') %></div>
-  <div id="nav-auth" hidden><%- include('../partials/navbar-auth') %></div>
-  <main class="main">
-    <p><a href="/events">Back to events</a></p>
+  <% if (user) { %>
+    <%- include('../partials/navbar-auth') %>
+  <% } else { %>
+    <%- include('../partials/navbar-public') %>
+  <% } %>
+  <main class="main wide">
+    <p class="back-link"><a href="/events">← Back to events</a></p>
     <p id="msg" class="msg" hidden></p>
     <p id="ok" class="ok" hidden></p>
-    <div id="content">Loading...</div>
-    <div id="actions" hidden></div>
+
+    <%
+      var imgSrc = (event.image && String(event.image).trim()) ? event.image : '/images/default-event.png'
+      var now = new Date()
+      var deadlinePassed = event.registrationDeadline && new Date(event.registrationDeadline) < now
+      var isPublished = event.status === 'published'
+      var canRegister = isPublished && !deadlinePassed
+      var daysLeft = null
+      if (event.date) {
+        daysLeft = Math.ceil((new Date(event.date).getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+      }
+    %>
+
+    <div class="event-layout">
+      <aside class="event-layout-side">
+        <div class="event-poster">
+          <img
+            src="<%= imgSrc %>"
+            alt="<%= event.title || 'Default event artwork' %>"
+            onerror="this.onerror=null;this.src='/images/default-event.png';"
+          />
+        </div>
+        <div class="hosted-by card">
+          <span class="fact-label">Hosted by</span>
+          <% var hostAv = (event.organizerId && event.organizerId.avatar && String(event.organizerId.avatar).trim()) ? event.organizerId.avatar : '/images/default-avatar.png' %>
+          <div class="user-cell" style="margin-top:8px">
+            <span class="avatar-wrap md"><img src="<%= hostAv %>" alt="" width="40" height="40" onerror="this.onerror=null;this.src='/images/default-avatar.png';" /></span>
+            <p class="hosted-name" style="margin:0">
+              <% if (event.organizerId && event.organizerId._id) { %>
+                <a href="/hosts/<%= event.organizerId._id %>"><%= event.organizerId.name || 'Organizer' %></a>
+              <% } else { %>
+                <%= event.organizerId && event.organizerId.name ? event.organizerId.name : 'Organizer' %>
+              <% } %>
+            </p>
+          </div>
+        </div>
+        <div class="share-box card">
+          <span class="fact-label">Share event</span>
+          <div class="share-row">
+            <input type="text" id="shareUrl" readonly value="" />
+            <button type="button" class="btn btn-sm" id="copyShare">Copy</button>
+          </div>
+        </div>
+      </aside>
+
+      <section class="event-layout-main">
+        <div class="event-detail-header">
+          <div>
+            <span class="badge badge-<%= event.status %>"><%= event.status %></span>
+            <h1><%= event.title %></h1>
+          </div>
+        </div>
+
+        <ul class="event-facts event-facts-inline">
+          <li>
+            <span class="fact-label">When</span>
+            <span class="fact-value"><%= formatDate(event.date) %></span>
+            <% if (daysLeft != null && daysLeft >= 0) { %>
+              <span class="meta"> · in <%= daysLeft %> day<%= daysLeft === 1 ? '' : 's' %></span>
+            <% } else if (daysLeft != null && daysLeft < 0) { %>
+              <span class="meta"> · past event</span>
+            <% } %>
+          </li>
+          <li>
+            <span class="fact-label">Where</span>
+            <span class="fact-value"><%= event.location || '' %></span>
+          </li>
+          <li>
+            <span class="fact-label">Capacity</span>
+            <span class="fact-value"><%= event.capacity %><% if (typeof remainingSeats !== 'undefined') { %> · <%= remainingSeats %> left<% } %></span>
+          </li>
+          <li>
+            <span class="fact-label">Registration deadline</span>
+            <span class="fact-value"><%= formatDate(event.registrationDeadline) %></span>
+          </li>
+        </ul>
+
+        <% if (event.location) { %>
+          <section class="detail-panel detail-panel-location-top">
+            <h2 class="detail-panel-title">
+              <span class="detail-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
+              Location
+            </h2>
+            <p class="location-name"><%= event.location %></p>
+            <div class="map-actions">
+              <a class="btn btn-sm btn-secondary" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=<%= encodeURIComponent(event.location) %>">
+                <span class="btn-ico" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></span>
+                Google Maps
+              </a>
+              <a class="btn btn-sm btn-secondary" target="_blank" rel="noopener" href="https://www.openstreetmap.org/search?query=<%= encodeURIComponent(event.location) %>">
+                OpenStreetMap
+              </a>
+            </div>
+            <div class="map-embed-wrap">
+              <iframe
+                class="map-embed map-embed-compact"
+                title="Map for <%= event.location %>"
+                loading="lazy"
+                referrerpolicy="no-referrer-when-downgrade"
+                src="https://maps.google.com/maps?q=<%= encodeURIComponent(event.location) %>&output=embed"
+              ></iframe>
+            </div>
+          </section>
+        <% } %>
+
+
+        <div id="actions" class="card action-panel">
+          <% if (!user) { %>
+            <h3 class="action-title">Join this event</h3>
+            <p class="meta">Log in to register in one click.</p>
+            <a class="btn" href="/login">Login to register</a>
+            <a class="btn btn-secondary" href="/register">Create account</a>
+          <% } else if (!isPublished) { %>
+            <h3 class="action-title">Registration closed</h3>
+            <p class="meta">This event is not currently published for registration.</p>
+          <% } else if (deadlinePassed) { %>
+            <h3 class="action-title">Deadline passed</h3>
+            <p class="meta">The registration deadline has passed. New registrations are closed.</p>
+          <% } else if (registration && registration.status !== 'cancelled') { %>
+            <h3 class="action-title">You are registered</h3>
+            <p class="ok" style="margin-bottom: 10px;">Status: <strong><%= registration.status %></strong>
+              <% if (registration.checkedIn) { %> · Checked in<% } %>
+            </p>
+            <% if (registration.checkInCode) { %>
+              <div class="inline-qr">
+                <canvas id="regQr" width="140" height="140"></canvas>
+                <div>
+                  <p class="meta">Your check-in code</p>
+                  <p class="code-label"><%= registration.checkInCode %></p>
+                  <p class="meta">Show this QR at the door.</p>
+                </div>
+              </div>
+            <% } %>
+            <button type="button" id="cancelBtn" class="btn btn-secondary" data-reg-id="<%= registration._id %>">Cancel registration</button>
+          <% } else if (typeof isFull !== 'undefined' && isFull) { %>
+            <h3 class="action-title">Event is full</h3>
+            <p class="meta">You can still join the waitlist if a seat opens.</p>
+            <label class="notes-field">Note (optional)
+              <textarea id="regNotes" rows="2" maxlength="500" placeholder="Dietary needs, accessibility, or a message for the host"></textarea>
+            </label>
+            <button type="button" id="regBtn" class="btn btn-success" data-event-id="<%= event._id %>">Join waitlist</button>
+          <% } else if (canRegister) { %>
+            <h3 class="action-title">Register</h3>
+            <p class="meta"><%= typeof remainingSeats !== 'undefined' ? remainingSeats + ' seat(s) remaining.' : 'Register to request a place.' %></p>
+            <label class="notes-field">Note (optional)
+              <textarea id="regNotes" rows="2" maxlength="500" placeholder="Dietary needs, accessibility, or a message for the host"></textarea>
+            </label>
+            <% if (event.ticketPrice && Number(event.ticketPrice) > 0) { %>
+              <p class="meta">Ticket: <strong><%= event.currency || 'USD' %> <%= Number(event.ticketPrice).toFixed(2) %></strong> (pay at door or as instructed by host; status starts as pending)</p>
+            <% } %>
+            <button type="button" id="regBtn" class="btn btn-success" data-event-id="<%= event._id %>">One-click register</button>
+          <% } else { %>
+            <h3 class="action-title">Unavailable</h3>
+            <p class="meta">Registration is not available for this event.</p>
+          <% } %>
+        </div>
+
+        <% if (event.description) { %>
+          <div class="about-block">
+            <h2>About this event</h2>
+            <p class="event-detail-desc"><%= event.description %></p>
+          </div>
+        <% } %>
+
+        <% if (event.speakers && event.speakers.length) { %>
+          <section class="detail-panel">
+            <h2 class="detail-panel-title">
+              <span class="detail-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span>
+              Speakers
+            </h2>
+            <div class="speaker-grid">
+              <% event.speakers.forEach(function (sp) { %>
+                <div class="speaker-card">
+                  <div class="speaker-avatar"><%= (sp.name || '?').charAt(0).toUpperCase() %></div>
+                  <div>
+                    <strong><%= sp.name %></strong>
+                    <% if (sp.role) { %><p class="meta" style="margin:2px 0"><%= sp.role %></p><% } %>
+                    <% if (sp.bio) { %><p class="meta" style="margin:4px 0 0"><%= sp.bio %></p><% } %>
+                  </div>
+                </div>
+              <% }) %>
+            </div>
+          </section>
+        <% } %>
+
+        <% if (event.sessions && event.sessions.length) { %>
+          <section class="detail-panel">
+            <h2 class="detail-panel-title">
+              <span class="detail-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+              Agenda
+            </h2>
+            <ol class="agenda-list">
+              <% event.sessions.forEach(function (s, idx) { %>
+                <li class="agenda-item">
+                  <div class="agenda-marker"><span><%= idx + 1 %></span></div>
+                  <div class="agenda-time">
+                    <%= s.startTime || '' %><% if (s.endTime) { %> – <%= s.endTime %><% } %>
+                  </div>
+                  <div class="agenda-body">
+                    <strong><%= s.title %></strong>
+                    <% if (s.speaker) { %><p class="meta" style="margin:2px 0">With <%= s.speaker %></p><% } %>
+                    <% if (s.description) { %><p class="meta" style="margin:4px 0 0"><%= s.description %></p><% } %>
+                  </div>
+                </li>
+              <% }) %>
+            </ol>
+          </section>
+        <% } %>
+
+              </section>
+    </div>
   </main>
   <%- include('../partials/footer') %>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+  <script src="/js/common.js"></script>
+  <script src="/js/theme.js"></script>
+  <script src="/js/event-actions.js"></script>
   <script>
-    ;(function () {
-      var token = localStorage.getItem('token')
-      document.getElementById(token ? 'nav-auth' : 'nav-public').hidden = false
-      var id = <%- JSON.stringify(eventId) %>
-      var msg = document.getElementById('msg')
+    (function () {
+      var share = document.getElementById('shareUrl')
+      var copy = document.getElementById('copyShare')
       var ok = document.getElementById('ok')
-      var content = document.getElementById('content')
-      var actions = document.getElementById('actions')
-      var headers = {}
-      if (token) headers.Authorization = 'Bearer ' + token
-      var currentReg = null
-
-      function escapeHtml(s) {
-        return String(s)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-      }
-
-      function renderActions(ev) {
-        actions.hidden = false
-        actions.innerHTML = ''
-        if (!token) {
-          actions.innerHTML = '<p><a class="btn" href="/login">Login to register</a></p>'
-          return
-        }
-        if (ev.status !== 'published') {
-          actions.innerHTML = '<p class="meta">Registration is closed for this event.</p>'
-          return
-        }
-        if (currentReg && currentReg.status !== 'cancelled') {
-          var html = '<p class="ok">Your status: ' + escapeHtml(currentReg.status) + '</p>'
-          html += '<button type="button" id="cancelBtn">Cancel registration</button>'
-          actions.innerHTML = html
-          document.getElementById('cancelBtn').addEventListener('click', function () {
-            fetch('/api/registrations/' + currentReg._id + '/cancel', {
-              method: 'POST',
-              headers: { Authorization: 'Bearer ' + token }
+      if (share) share.value = window.location.href
+      if (copy) {
+        copy.addEventListener('click', function () {
+          var url = share ? share.value : window.location.href
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(function () {
+              if (window.App && ok) App.show(ok, 'Link copied')
             })
-              .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
-              .then(function (result) {
-                if (!result.ok) {
-                  msg.textContent = result.data.message || 'Cancel failed'
-                  msg.hidden = false
-                  return
-                }
-                ok.textContent = result.data.message || 'Registration cancelled.'
-                ok.hidden = false
-                msg.hidden = true
-                currentReg = result.data.registration
-                renderActions(ev)
-              })
-              .catch(function () {
-                msg.textContent = 'Network error'
-                msg.hidden = false
-              })
-          })
-          return
-        }
-        actions.innerHTML = '<button type="button" id="regBtn" class="btn">Register for this event</button>'
-        document.getElementById('regBtn').addEventListener('click', function () {
-          fetch('/api/registrations/events/' + id, {
-            method: 'POST',
-            headers: {
-              Authorization: 'Bearer ' + token,
-              'Content-Type': 'application/json'
-            }
-          })
-            .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
-            .then(function (result) {
-              if (!result.ok) {
-                msg.textContent = result.data.message || 'Registration failed'
-                msg.hidden = false
-                return
-              }
-              ok.textContent = result.data.message || 'Registration confirmed.'
-              ok.hidden = false
-              msg.hidden = true
-              currentReg = result.data.registration
-              renderActions(ev)
-            })
-            .catch(function () {
-              msg.textContent = 'Network error'
-              msg.hidden = false
-            })
+          } else {
+            window.prompt('Copy this link', url)
+          }
         })
       }
-
-      fetch('/api/events/' + id, { headers: headers })
-        .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
-        .then(function (result) {
-          if (!result.ok) {
-            msg.textContent = result.data.message || 'Event not found'
-            msg.hidden = false
-            content.textContent = ''
-            return
-          }
-          var ev = result.data.event
-          var org = ev.organizerId && ev.organizerId.name ? ev.organizerId.name : 'Organizer'
-          var html = '<h1>' + escapeHtml(ev.title) + '</h1>'
-          html += '<p class="meta">Status: ' + escapeHtml(ev.status) + '</p>'
-          html += '<p>' + escapeHtml(ev.description || '') + '</p>'
-          html += '<ul>'
-          html += '<li>Date: ' + (ev.date ? new Date(ev.date).toLocaleString() : '') + '</li>'
-          html += '<li>Location: ' + escapeHtml(ev.location || '') + '</li>'
-          html += '<li>Capacity: ' + ev.capacity + '</li>'
-          html += '<li>Registration deadline: ' + (ev.registrationDeadline ? new Date(ev.registrationDeadline).toLocaleString() : '') + '</li>'
-          html += '<li>Organizer: ' + escapeHtml(org) + '</li>'
-          html += '</ul>'
-          content.innerHTML = html
-
-          if (!token) {
-            renderActions(ev)
-            return
-          }
-
-          fetch('/api/registrations/mine', { headers: headers })
-            .then(function (res) { return res.json() })
-            .then(function (data) {
-              var regs = data.registrations || []
-              currentReg = regs.find(function (r) {
-                var eid = r.eventId && r.eventId._id ? r.eventId._id : r.eventId
-                return String(eid) === String(id)
-              }) || null
-              renderActions(ev)
-            })
-            .catch(function () {
-              renderActions(ev)
-            })
-        })
-        .catch(function () {
-          msg.textContent = 'Network error'
-          msg.hidden = false
-          content.textContent = ''
-        })
+      var canvas = document.getElementById('regQr')
+      <% if (registration && registration.checkInCode && registration.status !== 'cancelled') { %>
+      if (canvas && window.QRCode) {
+        QRCode.toCanvas(canvas, '<%= registration.checkInCode %>', { width: 140, margin: 1 }, function () {})
+      }
+      <% } %>
     })()
   </script>
 </body>

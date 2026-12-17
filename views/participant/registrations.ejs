@@ -3,109 +3,89 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>My Registrations - Event Registration</title>
-  <link rel="stylesheet" href="/stylesheets/style.css" />
+  <title>My Registrations - Gatherly</title>
+  <%- include('../partials/theme-head') %>
+  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly11" />
 </head>
 <body>
   <%- include('../partials/navbar-auth') %>
-  <main class="main">
-    <h1>My registrations</h1>
+  <main class="main wide">
+    <div class="section-header">
+      <div>
+        <h1 class="page-title"><span class="title-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>My registrations</h1>
+        <p class="page-lead meta">View status, QR check-in codes, and cancel when allowed.</p>
+      </div>
+      <a class="btn btn-sm" href="/events">Browse events</a>
+    </div>
+
     <p id="msg" class="msg" hidden></p>
     <p id="ok" class="ok" hidden></p>
-    <div id="list">Loading...</div>
+
+    <% if (!registrations || registrations.length === 0) { %>
+      <div class="empty-state">
+        <p>No registrations yet.</p>
+        <a class="btn" href="/events">Browse events</a>
+      </div>
+    <% } else { %>
+      <div class="filter-row">
+        <select id="statusFilter">
+          <option value="">All statuses</option>
+          <option value="confirmed">Confirmed</option>
+          <option value="pending">Pending</option>
+          <option value="waitlisted">Waitlisted</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+      </div>
+      <div class="reg-list" id="list">
+        <% registrations.forEach(function (r) { %>
+          <% var ev = r.eventId || {} %>
+          <article class="reg-card" data-id="<%= r._id %>" data-status="<%= r.status %>">
+            <div class="reg-card-main">
+              <h3><a href="/events/<%= ev._id || '' %>"><%= ev.title || 'Event' %></a></h3>
+              <p class="meta"><%= formatDate(ev.date) %> · <%= ev.location || '' %></p>
+              <p class="meta">Registered <%= formatDate(r.registeredAt) %></p>
+              <% if (r.notes) { %><p class="meta">Note: <%= r.notes %></p><% } %>
+              <div class="reg-card-meta">
+                <span class="badge badge-<%= r.status %>"><%= r.status %></span>
+                <% if (r.checkedIn) { %>
+                  <span class="badge badge-confirmed">Checked in</span>
+                <% } %>
+              </div>
+              <% if (r.status !== 'cancelled') { %>
+                <div class="reg-card-actions">
+                  <button type="button" class="btn btn-sm btn-secondary" data-action="cancel">Cancel registration</button>
+                  <% if (r.checkInCode) { %>
+                    <button type="button" class="btn btn-sm" data-action="show-qr" data-code="<%= r.checkInCode %>" data-title="<%= (ev.title || 'Event').replace(/"/g, '') %>">Show QR</button>
+                  <% } %>
+                </div>
+              <% } %>
+            </div>
+            <% if (r.checkInCode && r.status !== 'cancelled') { %>
+              <div class="reg-card-qr" data-qr-code="<%= r.checkInCode %>">
+                <canvas width="128" height="128"></canvas>
+                <p class="meta code-label"><%= r.checkInCode %></p>
+              </div>
+            <% } %>
+          </article>
+        <% }) %>
+      </div>
+    <% } %>
   </main>
+
+  <div id="qrModal" class="modal" hidden>
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-panel">
+      <button type="button" class="modal-close" data-close-modal aria-label="Close">&times;</button>
+      <h2 id="qrModalTitle">Check-in QR</h2>
+      <p class="meta">Show this code at the event entrance.</p>
+      <canvas id="qrModalCanvas" width="220" height="220"></canvas>
+      <p id="qrModalCode" class="code-label"></p>
+    </div>
+  </div>
+
   <%- include('../partials/footer') %>
-  <script>
-    ;(function () {
-      var token = localStorage.getItem('token')
-      var msg = document.getElementById('msg')
-      var ok = document.getElementById('ok')
-      var list = document.getElementById('list')
-      if (!token) {
-        window.location.href = '/login'
-        return
-      }
-
-      function escapeHtml(s) {
-        return String(s)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-      }
-
-      function load() {
-        fetch('/api/registrations/mine', {
-          headers: { Authorization: 'Bearer ' + token }
-        })
-          .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
-          .then(function (result) {
-            if (!result.ok) {
-              msg.textContent = result.data.message || 'Failed to load'
-              msg.hidden = false
-              list.textContent = ''
-              return
-            }
-            var regs = result.data.registrations || []
-            if (!regs.length) {
-              list.innerHTML = '<p>No registrations yet. <a href="/events">Browse events</a></p>'
-              return
-            }
-            var html = '<ul class="event-list">'
-            regs.forEach(function (r) {
-              var ev = r.eventId || {}
-              html += '<li data-id="' + r._id + '">'
-              html += '<a href="/events/' + (ev._id || '') + '"><strong>' + escapeHtml(ev.title || 'Event') + '</strong></a>'
-              html += ' <span class="meta">[' + escapeHtml(r.status) + ']</span>'
-              html += '<div class="meta">'
-              html += (ev.location ? escapeHtml(ev.location) + ' · ' : '')
-              html += (ev.date ? new Date(ev.date).toLocaleString() : '')
-              html += ' · registered ' + (r.registeredAt ? new Date(r.registeredAt).toLocaleString() : '')
-              html += '</div>'
-              if (r.status !== 'cancelled') {
-                html += '<div class="row-actions"><button type="button" class="linkish" data-action="cancel">Cancel</button></div>'
-              }
-              html += '</li>'
-            })
-            html += '</ul>'
-            list.innerHTML = html
-          })
-          .catch(function () {
-            msg.textContent = 'Network error'
-            msg.hidden = false
-          })
-      }
-
-      list.addEventListener('click', function (e) {
-        var btn = e.target.closest('[data-action="cancel"]')
-        if (!btn) return
-        var li = btn.closest('li[data-id]')
-        if (!li) return
-        var id = li.getAttribute('data-id')
-        fetch('/api/registrations/' + id + '/cancel', {
-          method: 'POST',
-          headers: { Authorization: 'Bearer ' + token }
-        })
-          .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data } }) })
-          .then(function (result) {
-            if (!result.ok) {
-              msg.textContent = result.data.message || 'Cancel failed'
-              msg.hidden = false
-              return
-            }
-            ok.textContent = result.data.message || 'Registration cancelled.'
-            ok.hidden = false
-            msg.hidden = true
-            load()
-          })
-          .catch(function () {
-            msg.textContent = 'Network error'
-            msg.hidden = false
-          })
-      })
-
-      load()
-    })()
-  </script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+  <script src="/js/common.js"></script>
+  <script src="/js/registrations.js"></script>
 </body>
 </html>

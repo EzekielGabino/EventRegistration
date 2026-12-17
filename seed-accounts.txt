@@ -1,0 +1,30 @@
+Gatherly seed accounts
+Generated: 2026-12-17T11:10:50.323Z
+Password for all accounts below: Password1
+
+=== ADMINS ===
+seed-admin1@example.com  |  Seed Admin 1  |  role=admin  |  status=active
+seed-admin2@example.com  |  Seed Admin 2  |  role=admin  |  status=active
+seed-admin3@example.com  |  Seed Admin 3  |  role=admin  |  status=active
+
+=== ORGANIZERS ===
+seed-organizer1@example.com  |  Seed Organizer 1  |  role=organizer  |  status=active
+seed-organizer2@example.com  |  Seed Organizer 2  |  role=organizer  |  status=active
+seed-organizer3@example.com  |  Seed Organizer 3  |  role=organizer  |  status=active
+seed-organizer4@example.com  |  Seed Organizer 4  |  role=organizer  |  status=active
+
+=== PARTICIPANTS ===
+seed-participant1@example.com  |  Seed Participant 1  |  role=participant  |  status=active
+seed-participant2@example.com  |  Seed Participant 2  |  role=participant  |  status=active
+seed-participant3@example.com  |  Seed Participant 3  |  role=participant  |  status=active
+seed-participant4@example.com  |  Seed Participant 4  |  role=participant  |  status=active
+seed-participant5@example.com  |  Seed Participant 5  |  role=participant  |  status=active
+seed-participant6@example.com  |  Seed Participant 6  |  role=participant  |  status=active
+seed-participant7@example.com  |  Seed Participant 7  |  role=participant  |  status=active
+seed-participant8@example.com  |  Seed Participant 8  |  role=participant  |  status=suspended
+
+Notes:
+- seed-participant8@example.com is suspended (cannot log in).
+- Startup Pitch Night is near capacity to demo waitlist behavior.
+- Several events include agenda sessions and speakers.
+- Set SEED_FORCE=1 before starting the server to wipe and re-seed.
