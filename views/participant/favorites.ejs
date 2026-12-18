@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Saved events - Gatherly</title>
+  <%- include('../partials/theme-head') %>
+  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly15" />
+</head>
+<body>
+  <%- include('../partials/navbar-auth') %>
+  <main class="main wide">
+    <div class="section-header">
+      <div>
+        <h1 class="page-title">
+          <span class="title-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></span>
+          Saved events
+        </h1>
+        <p class="page-lead meta">Events you bookmarked to revisit later.</p>
+      </div>
+    </div>
+    <% if (!favorites || !favorites.length) { %>
+      <div class="empty-state">
+        <p>No saved events yet. Open an event and tap Save.</p>
+        <a class="btn" href="/events">Browse events</a>
+      </div>
+    <% } else { %>
+      <ul class="event-grid">
+        <% favorites.forEach(function (f) {
+          var ev = f.eventId || {}
+          var imgSrc = (ev.image && String(ev.image).trim()) ? ev.image : '/images/default-event.png'
+        %>
+          <li class="event-card">
+            <a class="event-card-link" href="/events/<%= ev._id %>">
+              <div class="event-card-image">
+                <img src="<%= imgSrc %>" alt="" onerror="this.onerror=null;this.src='/images/default-event.png';" />
+              </div>
+              <div class="event-card-body">
+                <h3><%= ev.title || 'Event' %></h3>
+                <p class="event-card-meta"><%= ev.date ? formatDate(ev.date) : '' %></p>
+                <p class="event-card-meta"><%= ev.location || '' %></p>
+              </div>
+            </a>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </main>
+  <%- include('../partials/footer') %>
+</body>
+</html>

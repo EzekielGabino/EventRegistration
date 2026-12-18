@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Check-in - <%= event.title %></title>
   <%- include('../partials/theme-head') %>
-  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly11" />
+  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly16" />
 </head>
 <body>
   <%- include('../partials/navbar-auth') %>
@@ -39,7 +39,7 @@
 
     <div class="card checkin-panel">
       <h2 class="action-title">Enter check-in code</h2>
-      <p class="meta">Ask the participant for their registration QR code or 12-character code.</p>
+      <p class="meta">Scan or type the participant door code from their ticket / My registrations QR. Successful check-in marks them present for this event.</p>
       <form id="checkInForm" class="checkin-form">
         <input type="text" id="checkInCode" name="code" placeholder="e.g. A1B2C3D4E5F6" autocomplete="off" required />
         <button type="submit" class="btn">Check in</button>

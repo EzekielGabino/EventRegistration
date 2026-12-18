@@ -5,17 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>My Registrations - Gatherly</title>
   <%- include('../partials/theme-head') %>
-  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly11" />
+  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly16" />
 </head>
 <body>
   <%- include('../partials/navbar-auth') %>
   <main class="main wide">
     <div class="section-header">
       <div>
-        <h1 class="page-title"><span class="title-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>My registrations</h1>
-        <p class="page-lead meta">View status, QR check-in codes, and cancel when allowed.</p>
+        <h1 class="page-title">
+          <span class="title-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>
+          My registrations
+        </h1>
+        <p class="page-lead meta">Track your seats, notes, payment, and door check-in codes.</p>
       </div>
       <a class="btn btn-sm" href="/events">Browse events</a>
+    </div>
+
+    <div class="card info-callout">
+      <strong>How check-in works</strong>
+      <p class="meta" style="margin:6px 0 0">
+        Each registration gets a unique code and QR. At the event, the organizer opens the
+        <em>Check-in desk</em>, scans your QR or types the code, and marks you present.
+        Keep this page or a screenshot ready at the door.
+      </p>
     </div>
 
     <p id="msg" class="msg" hidden></p>
@@ -27,7 +39,8 @@
         <a class="btn" href="/events">Browse events</a>
       </div>
     <% } else { %>
-      <div class="filter-row">
+      <div class="filter-row reg-filter-row">
+        <label class="meta" for="statusFilter">Filter</label>
         <select id="statusFilter">
           <option value="">All statuses</option>
           <option value="confirmed">Confirmed</option>
@@ -36,34 +49,63 @@
           <option value="cancelled">Cancelled</option>
         </select>
       </div>
+
       <div class="reg-list" id="list">
-        <% registrations.forEach(function (r) { %>
-          <% var ev = r.eventId || {} %>
-          <article class="reg-card" data-id="<%= r._id %>" data-status="<%= r.status %>">
+        <% registrations.forEach(function (r) {
+          var ev = r.eventId || {}
+          var imgSrc = (ev.image && String(ev.image).trim()) ? ev.image : '/images/default-event.png'
+        %>
+          <article class="reg-card reg-card-rich" data-id="<%= r._id %>" data-status="<%= r.status %>">
+            <div class="reg-card-media">
+              <img src="<%= imgSrc %>" alt="" onerror="this.onerror=null;this.src='/images/default-event.png';" />
+            </div>
             <div class="reg-card-main">
-              <h3><a href="/events/<%= ev._id || '' %>"><%= ev.title || 'Event' %></a></h3>
-              <p class="meta"><%= formatDate(ev.date) %> · <%= ev.location || '' %></p>
-              <p class="meta">Registered <%= formatDate(r.registeredAt) %></p>
-              <% if (r.notes) { %><p class="meta">Note: <%= r.notes %></p><% } %>
-              <div class="reg-card-meta">
-                <span class="badge badge-<%= r.status %>"><%= r.status %></span>
-                <% if (r.checkedIn) { %>
-                  <span class="badge badge-confirmed">Checked in</span>
-                <% } %>
+              <div class="reg-card-top">
+                <h3><a href="/events/<%= ev._id || '' %>"><%= ev.title || 'Event' %></a></h3>
+                <div class="reg-card-meta">
+                  <span class="badge badge-<%= r.status %>"><%= r.status %></span>
+                  <% if (r.checkedIn) { %>
+                    <span class="badge badge-confirmed">Checked in</span>
+                  <% } %>
+                  <% if (r.paymentStatus && r.paymentStatus !== 'not_required') { %>
+                    <span class="badge badge-<%= r.paymentStatus %>">pay: <%= r.paymentStatus %></span>
+                  <% } %>
+                </div>
               </div>
+              <p class="meta reg-line">
+                <span class="reg-ico" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
+                <%= formatDate(ev.date) %>
+              </p>
+              <p class="meta reg-line">
+                <span class="reg-ico" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
+                <%= ev.location || 'Location TBD' %>
+              </p>
+              <p class="meta">Registered <%= formatDate(r.registeredAt) %></p>
+              <% if (r.notes) { %>
+                <p class="notes-text" style="margin-top:8px"><strong>Your note:</strong> <%= r.notes %></p>
+              <% } %>
               <% if (r.status !== 'cancelled') { %>
                 <div class="reg-card-actions">
-                  <button type="button" class="btn btn-sm btn-secondary" data-action="cancel">Cancel registration</button>
+                  <a class="btn btn-sm btn-secondary" href="/events/<%= ev._id || '' %>">Event page</a>
+                  <a class="btn btn-sm btn-secondary" href="/registrations/<%= r._id %>/confirmation">Ticket</a>
                   <% if (r.checkInCode) { %>
-                    <button type="button" class="btn btn-sm" data-action="show-qr" data-code="<%= r.checkInCode %>" data-title="<%= (ev.title || 'Event').replace(/"/g, '') %>">Show QR</button>
+                    <button type="button" class="btn btn-sm" data-action="show-qr" data-code="<%= r.checkInCode %>" data-title="<%= (ev.title || 'Event').replace(/"/g, '') %>">Show QR for door</button>
                   <% } %>
+                  <button type="button" class="btn btn-sm btn-secondary" data-action="cancel">Cancel</button>
                 </div>
               <% } %>
             </div>
             <% if (r.checkInCode && r.status !== 'cancelled') { %>
-              <div class="reg-card-qr" data-qr-code="<%= r.checkInCode %>">
-                <canvas width="128" height="128"></canvas>
-                <p class="meta code-label"><%= r.checkInCode %></p>
+              <div class="reg-card-qr">
+                <img
+                  class="qr-img"
+                  width="120"
+                  height="120"
+                  alt="Check-in QR"
+                  src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=<%= encodeURIComponent(r.checkInCode) %>"
+                />
+                <p class="code-label"><%= r.checkInCode %></p>
+                <p class="meta" style="margin:0;font-size:0.78rem">Door code</p>
               </div>
             <% } %>
           </article>
@@ -76,15 +118,14 @@
     <div class="modal-backdrop" data-close-modal></div>
     <div class="modal-panel">
       <button type="button" class="modal-close" data-close-modal aria-label="Close">&times;</button>
-      <h2 id="qrModalTitle">Check-in QR</h2>
-      <p class="meta">Show this code at the event entrance.</p>
-      <canvas id="qrModalCanvas" width="220" height="220"></canvas>
+      <h2 id="qrModalTitle">Door check-in QR</h2>
+      <p class="meta">Show this to the organizer at the entrance. They scan it or type the code on the check-in desk.</p>
+      <img id="qrModalImg" class="qr-img qr-img-lg" width="220" height="220" alt="Check-in QR" src="" />
       <p id="qrModalCode" class="code-label"></p>
     </div>
   </div>
 
   <%- include('../partials/footer') %>
-  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
   <script src="/js/common.js"></script>
   <script src="/js/registrations.js"></script>
 </body>

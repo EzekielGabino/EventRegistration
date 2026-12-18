@@ -26,12 +26,13 @@ function clearTokenCookie(res) {
 }
 
 function extractToken(req) {
+  // Prefer httpOnly cookie (source of truth for page sessions)
+  if (req.cookies && req.cookies.token) {
+    return req.cookies.token
+  }
   const auth = req.headers.authorization
   if (auth && auth.startsWith('Bearer ')) {
     return auth.slice(7)
-  }
-  if (req.cookies && req.cookies.token) {
-    return req.cookies.token
   }
   return null
 }

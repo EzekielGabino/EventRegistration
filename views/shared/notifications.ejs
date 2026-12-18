@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Notifications - Gatherly</title>
+  <%- include('../partials/theme-head') %>
+  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly15" />
+</head>
+<body>
+  <%- include('../partials/navbar-auth') %>
+  <main class="main wide">
+    <div class="section-header">
+      <div>
+        <h1 class="page-title">
+          <span class="title-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span>
+          Notifications
+        </h1>
+        <p class="page-lead meta">Registration updates, waitlist moves, and organizer announcements.</p>
+      </div>
+      <button type="button" class="btn btn-sm btn-secondary" id="markAllRead">Mark all read</button>
+    </div>
+    <p id="msg" class="msg" hidden></p>
+    <div id="notifList" class="notif-list">
+      <p class="meta">Loading…</p>
+    </div>
+  </main>
+  <%- include('../partials/footer') %>
+  <script src="/js/common.js"></script>
+  <script src="/js/notifications-page.js"></script>
+</body>
+</html>

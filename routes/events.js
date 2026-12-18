@@ -3,9 +3,41 @@ const path = require('path')
 const fs = require('fs')
 const multer = require('multer')
 const Event = require('../models/Event')
+const User = require('../models/User')
+const { writeAudit } = require('../utils/notify')
 const { protect, authorize } = require('../middleware/auth')
 
 const router = express.Router()
+
+function parseGallery(body) {
+  var raw = ''
+  if (body && body.galleryText) raw = String(body.galleryText)
+  else if (body && Array.isArray(body.gallery)) return body.gallery.map(String).filter(Boolean).slice(0, 12)
+  return raw
+    .split(/\n|,/)
+    .map(function (s) { return s.trim() })
+    .filter(Boolean)
+    .slice(0, 12)
+}
+
+async function resolveCoHosts(body, organizerId) {
+  var raw = body && body.coHostEmails ? String(body.coHostEmails) : ''
+  var emails = raw
+    .split(',')
+    .map(function (s) { return s.trim().toLowerCase() })
+    .filter(Boolean)
+    .slice(0, 10)
+  if (!emails.length) return []
+  var users = await User.find({
+    email: { $in: emails },
+    role: { $in: ['organizer', 'admin'] },
+  }).select('_id email')
+  return users
+    .map(function (u) { return u._id })
+    .filter(function (id) { return String(id) !== String(organizerId) })
+}
+
+
 
 const uploadsDir = path.join(__dirname, '../public/uploads')
 if (!fs.existsSync(uploadsDir)) {
@@ -101,6 +133,10 @@ function parseEventBody(body) {
       : undefined
   const currency =
     body.currency != null ? String(body.currency).trim().toUpperCase() || 'USD' : undefined
+  const gallery =
+    body.galleryText != null || body.gallery != null ? parseGallery(body) : undefined
+  const coHostEmails =
+    body.coHostEmails != null ? String(body.coHostEmails) : undefined
 
   return {
     title,
@@ -115,6 +151,8 @@ function parseEventBody(body) {
     speakers,
     ticketPrice,
     currency,
+    gallery,
+    coHostEmails,
   }
 }
 
@@ -251,6 +289,8 @@ router.post('/', protect, authorize('organizer'), async (req, res) => {
       speakers: fields.speakers || [],
       ticketPrice: fields.ticketPrice != null && !Number.isNaN(fields.ticketPrice) ? Math.max(0, fields.ticketPrice) : 0,
       currency: fields.currency || 'USD',
+      gallery: fields.gallery || [],
+      coHostIds: await resolveCoHosts({ coHostEmails: fields.coHostEmails }, req.user._id),
     })
 
     res.status(201).json({ message: 'Event created', event })
@@ -316,8 +356,44 @@ router.put('/:id', protect, authorize('organizer', 'admin'), async (req, res) =>
     if (fields.speakers !== undefined) {
       event.speakers = fields.speakers
     }
+    if (fields.ticketPrice !== undefined && !Number.isNaN(fields.ticketPrice)) {
+      event.ticketPrice = Math.max(0, fields.ticketPrice)
+    }
+    if (fields.currency !== undefined) {
+      event.currency = fields.currency || 'USD'
+    }
+    if (fields.gallery !== undefined) {
+      event.gallery = fields.gallery
+    }
+    if (fields.coHostEmails !== undefined) {
+      event.coHostIds = await resolveCoHosts({ coHostEmails: fields.coHostEmails }, event.organizerId)
+    }
 
     await event.save()
+
+    // Notify active registrants when a published event is updated
+    try {
+      if (event.status === 'published') {
+        const Registration = require('../models/Registration')
+        const { notifyMany } = require('../utils/notify')
+        const regs = await Registration.find({
+          eventId: event._id,
+          status: { $in: ['confirmed', 'pending', 'waitlisted'] },
+        }).select('userId')
+        await notifyMany(
+          regs.map(function (r) { return r.userId }),
+          {
+            title: 'Event updated: ' + event.title,
+            body: 'Details for an event you joined were updated. Check the event page.',
+            link: '/events/' + event._id,
+            type: 'event_update',
+          }
+        )
+      }
+    } catch (nerr) {
+      console.log('event update notify', nerr && nerr.message)
+    }
+
     res.json({ message: 'Event updated', event })
   } catch (err) {
     console.log(err)
@@ -416,6 +492,124 @@ router.post('/:id/cancel', protect, authorize('organizer', 'admin'), async (req,
   } catch (err) {
     console.log(err)
     res.status(500).json({ message: 'Failed to cancel event' })
+  }
+})
+
+
+
+router.get('/places/search', protect, authorize('organizer', 'admin'), async (req, res) => {
+  try {
+    const q = String(req.query.q || '').trim()
+    if (q.length < 2) {
+      return res.json({ results: [] })
+    }
+    if (q.length > 200) {
+      return res.status(400).json({ message: 'Query too long', results: [] })
+    }
+
+    const url =
+      'https://nominatim.openstreetmap.org/search?format=json&addressdetails=0&limit=6&q=' +
+      encodeURIComponent(q)
+
+    const controller = new AbortController()
+    const timer = setTimeout(function () {
+      controller.abort()
+    }, 8000)
+
+    let response
+    try {
+      response = await fetch(url, {
+        method: 'GET',
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': 'GatherlyEventApp/1.0 (local-dev; place-search)',
+        },
+        signal: controller.signal,
+      })
+    } finally {
+      clearTimeout(timer)
+    }
+
+    if (!response.ok) {
+      return res.status(502).json({
+        message: 'Place search is temporarily unavailable. Type the location manually or use Google Maps.',
+        results: [],
+      })
+    }
+
+    const data = await response.json()
+    const results = (Array.isArray(data) ? data : []).map(function (item) {
+      return {
+        label: item.display_name,
+        lat: item.lat,
+        lon: item.lon,
+      }
+    })
+
+    res.json({ results: results })
+  } catch (err) {
+    console.log('place search error', err && err.message ? err.message : err)
+    res.status(502).json({
+      message: 'Place search failed. Type the location manually or open Google Maps.',
+      results: [],
+    })
+  }
+})
+
+
+
+router.get('/places/reverse', protect, authorize('organizer', 'admin'), async (req, res) => {
+  try {
+    const lat = Number(req.query.lat)
+    const lon = Number(req.query.lon)
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+      return res.status(400).json({ message: 'lat and lon are required', label: '' })
+    }
+
+    const url =
+      'https://nominatim.openstreetmap.org/reverse?format=json&zoom=16&addressdetails=0&lat=' +
+      encodeURIComponent(String(lat)) +
+      '&lon=' +
+      encodeURIComponent(String(lon))
+
+    const controller = new AbortController()
+    const timer = setTimeout(function () {
+      controller.abort()
+    }, 8000)
+
+    let response
+    try {
+      response = await fetch(url, {
+        method: 'GET',
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': 'GatherlyEventApp/1.0 (local-dev; place-reverse)',
+        },
+        signal: controller.signal,
+      })
+    } finally {
+      clearTimeout(timer)
+    }
+
+    if (!response.ok) {
+      return res.status(502).json({
+        message: 'Could not resolve that map point.',
+        label: lat.toFixed(5) + ', ' + lon.toFixed(5),
+      })
+    }
+
+    const data = await response.json()
+    const label =
+      (data && data.display_name) ||
+      lat.toFixed(5) + ', ' + lon.toFixed(5)
+
+    res.json({ label: label, lat: lat, lon: lon })
+  } catch (err) {
+    console.log('place reverse error', err && err.message ? err.message : err)
+    res.status(502).json({
+      message: 'Could not resolve that map point.',
+      label: '',
+    })
   }
 })
 

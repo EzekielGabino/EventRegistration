@@ -51,6 +51,14 @@ const eventSchema = new mongoose.Schema(
     },
     sessions: { type: [sessionSchema], default: [] },
     speakers: { type: [speakerSchema], default: [] },
+    gallery: {
+      type: [{ type: String, trim: true }],
+      default: [],
+    },
+    coHostIds: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+      default: [],
+    },
   },
   { timestamps: true }
 )

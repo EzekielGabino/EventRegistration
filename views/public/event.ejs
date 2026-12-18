@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title><%= event.title %> - Gatherly</title>
   <%- include('../partials/theme-head') %>
-  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly11" />
+  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly16" />
 </head>
 <body>
   <% if (user) { %>
@@ -46,7 +46,7 @@
             <span class="avatar-wrap md"><img src="<%= hostAv %>" alt="" width="40" height="40" onerror="this.onerror=null;this.src='/images/default-avatar.png';" /></span>
             <p class="hosted-name" style="margin:0">
               <% if (event.organizerId && event.organizerId._id) { %>
-                <a href="/hosts/<%= event.organizerId._id %>"><%= event.organizerId.name || 'Organizer' %></a>
+                <a href="/users/<%= event.organizerId._id %>"><%= event.organizerId.name || 'Organizer' %></a>
               <% } else { %>
                 <%= event.organizerId && event.organizerId.name ? event.organizerId.name : 'Organizer' %>
               <% } %>
@@ -68,6 +68,11 @@
             <span class="badge badge-<%= event.status %>"><%= event.status %></span>
             <h1><%= event.title %></h1>
           </div>
+          <% if (user) { %>
+            <button type="button" class="btn btn-sm btn-secondary" id="favBtn" data-event-id="<%= event._id %>" data-on="<%= typeof isFavorite !== 'undefined' && isFavorite ? '1' : '0' %>">
+              <%= typeof isFavorite !== 'undefined' && isFavorite ? 'Saved' : 'Save event' %>
+            </button>
+          <% } %>
         </div>
 
         <ul class="event-facts event-facts-inline">
@@ -110,9 +115,9 @@
                 OpenStreetMap
               </a>
             </div>
-            <div class="map-embed-wrap">
+            <div class="map-embed-wrap map-compact">
               <iframe
-                class="map-embed map-embed-compact"
+                class="map-embed"
                 title="Map for <%= event.location %>"
                 loading="lazy"
                 referrerpolicy="no-referrer-when-downgrade"
@@ -142,11 +147,18 @@
             </p>
             <% if (registration.checkInCode) { %>
               <div class="inline-qr">
-                <canvas id="regQr" width="140" height="140"></canvas>
+                <img
+                  class="qr-img"
+                  width="140"
+                  height="140"
+                  alt="Check-in QR"
+                  src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=<%= encodeURIComponent(registration.checkInCode) %>"
+                />
                 <div>
-                  <p class="meta">Your check-in code</p>
+                  <p class="meta"><strong>Door check-in</strong></p>
                   <p class="code-label"><%= registration.checkInCode %></p>
-                  <p class="meta">Show this QR at the door.</p>
+                  <p class="meta">Organizers scan this QR (or type the code) at the check-in desk to mark you present.</p>
+                  <p class="meta"><a href="/my-registrations">Open in My registrations</a></p>
                 </div>
               </div>
             <% } %>
@@ -174,7 +186,53 @@
           <% } %>
         </div>
 
-        <% if (event.description) { %>
+        
+        
+        <% if (event.gallery && event.gallery.length) { %>
+          <section class="detail-panel">
+            <h2 class="detail-panel-title">Gallery</h2>
+            <div class="event-gallery">
+              <% event.gallery.forEach(function (g) { %>
+                <a href="<%= g %>" target="_blank" rel="noopener" class="gallery-item">
+                  <img src="<%= g %>" alt="" onerror="this.parentNode.style.display='none'" />
+                </a>
+              <% }) %>
+            </div>
+          </section>
+        <% } %>
+
+        <section class="detail-panel attendees-panel">
+          <h2 class="detail-panel-title">
+            <span class="detail-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+            Who's going
+            <span class="meta" style="font-weight:500;margin-left:6px"><%= (attendees && attendees.length) ? attendees.length : 0 %> listed</span>
+          </h2>
+          <% if (!attendees || !attendees.length) { %>
+            <p class="meta" style="margin:0">No public registrations yet. Be the first to join.</p>
+          <% } else { %>
+            <ul class="attendee-grid">
+              <% attendees.forEach(function (a) {
+                var u = a.userId || {}
+                var uav = (u.avatar && String(u.avatar).trim()) ? u.avatar : '/images/default-avatar.png'
+              %>
+                <li class="attendee-chip">
+                  <% if (u._id) { %>
+                    <a href="/users/<%= u._id %>" class="attendee-link">
+                      <span class="avatar-wrap sm"><img src="<%= uav %>" alt="" width="28" height="28" onerror="this.onerror=null;this.src='/images/default-avatar.png';" /></span>
+                      <span class="attendee-name"><%= u.name || 'Guest' %></span>
+                    </a>
+                  <% } else { %>
+                    <span class="avatar-wrap sm"><img src="<%= uav %>" alt="" width="28" height="28" /></span>
+                    <span class="attendee-name">Guest</span>
+                  <% } %>
+                  <span class="badge badge-<%= a.status %>"><%= a.status %></span>
+                </li>
+              <% }) %>
+            </ul>
+          <% } %>
+        </section>
+
+<% if (event.description) { %>
           <div class="about-block">
             <h2>About this event</h2>
             <p class="event-detail-desc"><%= event.description %></p>
@@ -225,15 +283,37 @@
             </ol>
           </section>
         <% } %>
-
-              </section>
+      </section>
     </div>
   </main>
   <%- include('../partials/footer') %>
-  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
   <script src="/js/common.js"></script>
   <script src="/js/theme.js"></script>
   <script src="/js/event-actions.js"></script>
+  <script>
+    (function () {
+      var btn = document.getElementById('favBtn')
+      if (!btn || !window.App) return
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-event-id')
+        var on = btn.getAttribute('data-on') === '1'
+        var method = on ? 'DELETE' : 'POST'
+        btn.disabled = true
+        App.api('/api/favorites/' + id, { method: method }).then(function (result) {
+          btn.disabled = false
+          if (!result.ok) {
+            var el = document.getElementById('msg')
+            if (el) App.show(el, (result.data && result.data.message) || 'Could not update saved list')
+            return
+          }
+          btn.setAttribute('data-on', on ? '0' : '1')
+          btn.textContent = on ? 'Save event' : 'Saved'
+        }).catch(function () {
+          btn.disabled = false
+        })
+      })
+    })()
+  </script>
   <script>
     (function () {
       var share = document.getElementById('shareUrl')
@@ -252,12 +332,6 @@
           }
         })
       }
-      var canvas = document.getElementById('regQr')
-      <% if (registration && registration.checkInCode && registration.status !== 'cancelled') { %>
-      if (canvas && window.QRCode) {
-        QRCode.toCanvas(canvas, '<%= registration.checkInCode %>', { width: 140, margin: 1 }, function () {})
-      }
-      <% } %>
     })()
   </script>
 </body>

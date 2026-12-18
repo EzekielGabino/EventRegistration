@@ -8,16 +8,32 @@
   if (regBtn) {
     regBtn.addEventListener('click', function () {
       var id = regBtn.getAttribute('data-event-id')
+      if (!id) {
+        App.show(msg, 'Missing event id')
+        return
+      }
+      if (!window.App || !App.api) {
+        App.show(msg, 'App failed to load. Refresh the page.')
+        return
+      }
       var notes = notesEl ? notesEl.value : ''
       regBtn.disabled = true
       App.api('/api/registrations/events/' + id, {
         method: 'POST',
-        body: JSON.stringify({ notes: notes })
+        body: JSON.stringify({ notes: notes }),
       })
         .then(function (result) {
           regBtn.disabled = false
           if (!result.ok) {
-            App.show(msg, result.data.message || 'Registration failed')
+            if (result.status === 401) {
+              App.show(msg, 'Please log in again to register.')
+              return
+            }
+            App.show(
+              msg,
+              (result.data && result.data.message) ||
+                'Registration failed (' + (result.status || '?') + ')'
+            )
             return
           }
           var reg = result.data.registration || {}
@@ -29,9 +45,10 @@
           }
           window.location.reload()
         })
-        .catch(function () {
+        .catch(function (err) {
           regBtn.disabled = false
-          App.show(msg, 'Network error')
+          App.show(msg, 'Network error. Check your connection and try again.')
+          console.log(err)
         })
     })
   }
@@ -43,7 +60,7 @@
       App.api('/api/registrations/' + id + '/cancel', { method: 'POST' })
         .then(function (result) {
           if (!result.ok) {
-            App.show(msg, result.data.message || 'Cancel failed')
+            App.show(msg, (result.data && result.data.message) || 'Cancel failed')
             return
           }
           window.location.reload()

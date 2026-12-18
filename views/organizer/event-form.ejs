@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title><%= mode === 'edit' ? 'Edit event' : 'Create event' %> - Gatherly</title>
   <%- include('../partials/theme-head') %>
-  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly11" />
+  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly15" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
 </head>
 <body>
   <%- include('../partials/navbar-auth') %>
@@ -76,8 +77,21 @@
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
               Location
             </span>
-            <input type="text" name="location" required maxlength="200" value="<%= event ? (event.location || '') : '' %>" placeholder="Venue name or address" />
+            <input type="text" name="location" id="locationInput" required maxlength="200" value="<%= event ? (event.location || '') : '' %>" placeholder="Venue name or address" autocomplete="off" />
           </label>
+          <div class="location-picker">
+            <div class="location-picker-row">
+              <input type="text" id="locationSearch" placeholder="Search places" autocomplete="off" />
+              <button type="button" class="btn btn-sm btn-secondary" id="locationSearchBtn">Search</button>
+            </div>
+            <ul id="locationResults" class="location-results" hidden></ul>
+            <div id="locationMap" class="location-map" role="application" aria-label="Pick location on map"></div>
+            <p class="meta" style="margin:8px 0 0">Search or click the map to set the location. You can still type an address manually. Google Maps opens in a new tab if you prefer that view.</p>
+            <a class="btn btn-sm btn-secondary" id="openMapsPicker" target="_blank" rel="noopener" href="https://www.google.com/maps">
+              <span class="btn-ico" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></span>
+              Open Google Maps
+            </a>
+          </div>
         </section>
 
         <section class="form-card">
@@ -149,6 +163,21 @@
           </div>
         </section>
 
+        
+        <section class="form-card">
+          <h2 class="form-card-title">Gallery (optional)</h2>
+          <p class="meta form-card-lead">Extra image URLs, one per line (shown on the event page).</p>
+          <textarea name="galleryText" id="galleryText" rows="3" placeholder="https://example.com/photo1.jpg"><%= event && event.gallery && event.gallery.length ? event.gallery.join('\n') : '' %></textarea>
+        </section>
+
+        <section class="form-card">
+          <h2 class="form-card-title">Co-hosts (optional)</h2>
+          <p class="meta form-card-lead">Organizer emails who can help manage this event (must already have organizer accounts).</p>
+          <input type="text" name="coHostEmails" id="coHostEmails" placeholder="cohost1@example.com, cohost2@example.com" value="" />
+          <% if (event && event.coHostIds && event.coHostIds.length) { %>
+            <p class="meta" style="margin-top:8px"><%= event.coHostIds.length %> co-host id(s) currently linked.</p>
+          <% } %>
+        </section>
         <section class="form-card">
           <h2 class="form-card-title">
             <span class="title-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2"/></svg></span>
@@ -181,6 +210,7 @@
     window.__EVENT_SPEAKERS__ = <%- JSON.stringify(event && event.speakers ? event.speakers : []) %>;
   </script>
   <script src="/js/common.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="/js/event-form.js"></script>
 </body>
 </html>

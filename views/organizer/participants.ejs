@@ -5,14 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Participants - Gatherly</title>
   <%- include('../partials/theme-head') %>
-  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly11" />
+  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly16" />
 </head>
 <body>
   <%- include('../partials/navbar-auth') %>
   <main class="main wide">
     <p class="back-link"><a href="<%= backHref || '/organizer/events' %>">← Back</a></p>
     <div class="section-header">
-      <h1 class="page-title">Participants: <%= event.title %></h1>
+      <div>
+        <h1 class="page-title">Participants: <%= event.title %></h1>
+        <p class="page-lead meta">Manage registrations, notes, payments, and announcements.</p>
+      </div>
       <div class="header-actions">
         <a class="btn btn-sm" href="/organizer/events/<%= event._id %>/overview">Overview</a>
         <a class="btn btn-sm" href="/organizer/events/<%= event._id %>/check-in">Check-in desk</a>
@@ -51,6 +54,50 @@
       </div>
     </div>
 
+    <% var fs = typeof feeStats !== 'undefined' && feeStats ? feeStats : null %>
+    <% if (fs && Number(fs.ticketPrice) > 0) { %>
+      <div class="stats-grid fee-stats-grid">
+        <div class="stat-card">
+          <span class="stat-label">Ticket price</span>
+          <span class="stat-value" style="font-size:1.2rem"><%= fs.currency %> <%= Number(fs.ticketPrice).toFixed(2) %></span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Max revenue (full capacity)</span>
+          <span class="stat-value" style="font-size:1.2rem"><%= fs.currency %> <%= Number(fs.maxFees).toFixed(2) %></span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Collected (paid)</span>
+          <span class="stat-value" style="font-size:1.2rem"><%= fs.currency %> <%= Number(fs.collected).toFixed(2) %></span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Outstanding (pending)</span>
+          <span class="stat-value" style="font-size:1.2rem"><%= fs.currency %> <%= Number(fs.outstanding).toFixed(2) %></span>
+        </div>
+      </div>
+      <p class="meta" style="margin-top:-6px;margin-bottom:16px">
+        From current active registrations: <strong><%= fs.currency %> <%= Number(fs.potentialFromActive).toFixed(2) %></strong>
+        · Max if all <%= event.capacity %> seats sell: <strong><%= fs.currency %> <%= Number(fs.maxFees).toFixed(2) %></strong>
+      </p>
+    <% } else if (fs) { %>
+      <p class="meta" style="margin-bottom:14px">This is a free event (ticket price 0).</p>
+    <% } %>
+
+    <div class="card" style="margin-bottom:16px">
+      <h3 style="margin:0 0 8px;font-size:1rem">Notify participants</h3>
+      <p class="meta" style="margin:0 0 10px">Send an in-app announcement to everyone registered (confirmed, pending, waitlisted).</p>
+      <div class="form-grid-2">
+        <label>Title
+          <input type="text" id="announceTitle" maxlength="120" placeholder="e.g. Venue changed" />
+        </label>
+        <label>Message
+          <input type="text" id="announceBody" maxlength="500" placeholder="Short update for attendees" />
+        </label>
+      </div>
+      <button type="button" class="btn btn-sm" id="announceBtn" data-event-id="<%= event._id %>">Send announcement</button>
+      <p id="announceMsg" class="msg" hidden></p>
+      <p id="announceOk" class="ok" hidden></p>
+    </div>
+
     <div class="card manual-reg-card">
       <h2 class="action-title">Register attendee manually</h2>
       <p class="meta">Add an existing user by email. They must already have an account.</p>
@@ -79,58 +126,70 @@
         <button type="button" class="chip" data-status="cancelled">Cancelled</button>
       </div>
       <input type="search" id="participantSearch" class="table-filter" placeholder="Search name or email" />
+
       <div class="data-table-wrap">
         <table class="data-table" id="list">
           <thead>
             <tr>
               <th>Participant</th>
-              <th>Email</th>
               <th>Registered</th>
               <th>Status</th>
               <th>Check-in</th>
               <th>Notes</th>
               <th>Payment</th>
-              <th>Update status</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody>
             <% registrations.forEach(function (r) { %>
               <% var u = r.userId || {} %>
               <% var av = (u.avatar && String(u.avatar).trim()) ? u.avatar : '/images/default-avatar.png' %>
-              <tr data-id="<%= r._id %>" data-status="<%= r.status %>" data-name="<%= (u.name || "").toLowerCase() %>" data-email="<%= (u.email || "").toLowerCase() %>">
+              <tr data-id="<%= r._id %>" data-status="<%= r.status %>" data-name="<%= (u.name || '').toLowerCase() %>" data-email="<%= (u.email || '').toLowerCase() %>">
                 <td>
-                  <div class="user-cell">
-                    <span class="avatar-wrap sm"><img src="<%= av %>" alt="" width="28" height="28" onerror="this.onerror=null;this.src='/images/default-avatar.png';" /></span>
-                    <strong><%= u.name || 'User' %></strong>
+                  <div class="user-cell user-cell-wide">
+                    <span class="avatar-wrap">
+                      <img src="<%= av %>" alt="" width="40" height="40" onerror="this.onerror=null;this.src='/images/default-avatar.png';" />
+                    </span>
+                    <div class="user-cell-text">
+                      <strong class="user-cell-name"><%= u.name || 'User' %></strong>
+                      <span class="meta user-cell-email"><%= u.email || '' %></span>
+                    </div>
                   </div>
                 </td>
-                <td class="meta"><%= u.email || '' %></td>
-                <td class="meta"><%= formatDate(r.registeredAt) %></td>
+                <td class="meta nowrap"><%= formatDate(r.registeredAt) %></td>
                 <td><span class="badge badge-<%= r.status %>"><%= r.status %></span></td>
                 <td>
                   <% if (r.checkedIn) { %>
-                    <span class="badge badge-confirmed">Yes</span>
+                    <span class="badge badge-confirmed">Checked in</span>
                   <% } else { %>
-                    <span class="meta">No</span>
+                    <span class="meta">Not yet</span>
                   <% } %>
                 </td>
-                <td class="meta"><%= r.notes ? r.notes : '—' %></td>
-                <td>
-                  <span class="badge badge-<%= r.paymentStatus || 'not_required' %>"><%= r.paymentStatus || 'not_required' %></span>
-                  <% if (r.paymentStatus === 'pending') { %>
-                    <button type="button" class="linkish" data-payment="paid">Mark paid</button>
-                  <% } else if (r.paymentStatus === 'paid') { %>
-                    <button type="button" class="linkish" data-payment="pending">Mark unpaid</button>
+                <td class="notes-cell">
+                  <% if (r.notes) { %>
+                    <span class="notes-text" title="<%= r.notes %>"><%= r.notes %></span>
+                  <% } else { %>
+                    <span class="meta">—</span>
                   <% } %>
                 </td>
                 <td>
-                  <div class="row-actions">
+                  <div class="pay-cell">
+                    <span class="badge badge-<%= r.paymentStatus || 'not_required' %>"><%= r.paymentStatus || 'not_required' %></span>
+                    <% if (r.paymentStatus === 'pending') { %>
+                      <button type="button" class="action-chip" data-payment="paid">Mark paid</button>
+                    <% } else if (r.paymentStatus === 'paid') { %>
+                      <button type="button" class="action-chip" data-payment="pending">Mark unpaid</button>
+                    <% } %>
+                  </div>
+                </td>
+                <td>
+                  <div class="row-actions action-chip-row">
                     <% ['pending', 'confirmed', 'waitlisted', 'cancelled'].forEach(function (st) { %>
-                      <button type="button" class="linkish" data-status="<%= st %>"><%= st %></button>
+                      <button type="button" class="action-chip <%= r.status === st ? 'is-current' : '' %>" data-status="<%= st %>"><%= st %></button>
                     <% }) %>
                     <% if (r.status !== 'cancelled') { %>
-                      <button type="button" class="linkish" data-checkin="<%= r.checkedIn ? '0' : '1' %>">
-                        <%= r.checkedIn ? 'undo check-in' : 'check in' %>
+                      <button type="button" class="action-chip action-chip-accent" data-checkin="<%= r.checkedIn ? '0' : '1' %>">
+                        <%= r.checkedIn ? 'Undo check-in' : 'Check in' %>
                       </button>
                     <% } %>
                   </div>
@@ -145,5 +204,42 @@
   <%- include('../partials/footer') %>
   <script src="/js/common.js"></script>
   <script src="/js/participants.js"></script>
+  <script>
+    (function () {
+      var btn = document.getElementById('announceBtn')
+      var title = document.getElementById('announceTitle')
+      var body = document.getElementById('announceBody')
+      var msg = document.getElementById('announceMsg')
+      var ok = document.getElementById('announceOk')
+      if (!btn) return
+      btn.addEventListener('click', function () {
+        var eventId = btn.getAttribute('data-event-id')
+        var t = title ? title.value.trim() : ''
+        var b = body ? body.value.trim() : ''
+        if (!t) {
+          App.show(msg, 'Title is required')
+          return
+        }
+        btn.disabled = true
+        App.api('/api/notifications/announce', {
+          method: 'POST',
+          body: JSON.stringify({ eventId: eventId, title: t, body: b })
+        }).then(function (result) {
+          btn.disabled = false
+          if (!result.ok) {
+            App.show(msg, (result.data && result.data.message) || 'Failed to send')
+            return
+          }
+          App.hide(msg)
+          App.show(ok, 'Sent to ' + ((result.data && result.data.recipients) || 0) + ' participant(s)')
+          if (title) title.value = ''
+          if (body) body.value = ''
+        }).catch(function () {
+          btn.disabled = false
+          App.show(msg, 'Network error')
+        })
+      })
+    })()
+  </script>
 </body>
 </html>

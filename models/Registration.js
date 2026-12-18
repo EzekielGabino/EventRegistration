@@ -59,11 +59,10 @@ registrationSchema.index({ eventId: 1, userId: 1 }, { unique: true })
 registrationSchema.index({ checkInCode: 1 })
 registrationSchema.index({ eventId: 1, status: 1, registeredAt: 1 })
 
-registrationSchema.pre('save', function (next) {
+registrationSchema.pre('save', function () {
   if (!this.checkInCode) {
     this.checkInCode = crypto.randomBytes(6).toString('hex').toUpperCase()
   }
-  next()
 })
 
 module.exports = mongoose.model('Registration', registrationSchema)

@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs')
 const User = require('../models/User')
 const Event = require('../models/Event')
 const Registration = require('../models/Registration')
+const { writeAudit } = require('../utils/notify')
 const { protect, authorize } = require('../middleware/auth')
 
 const router = express.Router()
@@ -227,6 +228,7 @@ router.post('/users/:id/suspend', async (req, res) => {
     if (!user) {
       return res.status(404).json({ message: 'User not found' })
     }
+    await writeAudit(req.user, 'user.suspend', 'User', req.params.id, {})
     res.json({ message: 'User suspended', user })
   } catch (err) {
     console.log(err)
@@ -244,6 +246,7 @@ router.post('/users/:id/reactivate', async (req, res) => {
     if (!user) {
       return res.status(404).json({ message: 'User not found' })
     }
+    await writeAudit(req.user, 'user.reactivate', 'User', req.params.id, {})
     res.json({ message: 'User reactivated', user })
   } catch (err) {
     console.log(err)

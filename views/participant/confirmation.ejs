@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Registration confirmed - Gatherly</title>
   <%- include('../partials/theme-head') %>
-  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly11" />
+  <link rel="stylesheet" href="/stylesheets/style.css?v=gatherly16" />
 </head>
 <body>
   <%- include('../partials/navbar-auth') %>
@@ -34,16 +34,23 @@
         <p class="meta" style="margin-top:14px"><strong>Your note:</strong> <%= registration.notes %></p>
       <% } %>
       <% if (registration.paymentStatus && registration.paymentStatus !== 'not_required') { %>
-        <p class="meta" style="margin-top:10px">Payment: <span class="badge badge-<%= registration.paymentStatus %>"><%= registration.paymentStatus %></span>
-        <% if (registration.amountDue) { %> · <%= registration.amountDue.toFixed ? registration.amountDue.toFixed(2) : registration.amountDue %><% } %>
+        <p class="meta" style="margin-top:10px">
+          Payment: <span class="badge badge-<%= registration.paymentStatus %>"><%= registration.paymentStatus %></span>
+          <% if (registration.amountDue) { %> · <%= registration.amountDue.toFixed ? registration.amountDue.toFixed(2) : registration.amountDue %><% } %>
         </p>
       <% } %>
 
       <% if (registration.checkInCode && registration.status !== 'cancelled') { %>
         <div class="confirm-qr">
-          <canvas id="confirmQr" width="180" height="180"></canvas>
+          <img
+            class="confirm-qr-img qr-img"
+            width="180"
+            height="180"
+            alt="Check-in QR code"
+            src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=<%= encodeURIComponent(registration.checkInCode) %>"
+          />
           <p class="code-label"><%= registration.checkInCode %></p>
-          <p class="meta">Show this QR at the entrance.</p>
+          <p class="meta">This is your door ticket. The organizer scans the QR or enters the code on the check-in desk to mark you present.</p>
         </div>
       <% } %>
 
@@ -54,17 +61,5 @@
     </div>
   </main>
   <%- include('../partials/footer') %>
-  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
-  <script src="/js/common.js"></script>
-  <script>
-    (function () {
-      var canvas = document.getElementById('confirmQr')
-      <% if (registration.checkInCode && registration.status !== 'cancelled') { %>
-      if (canvas && window.QRCode) {
-        QRCode.toCanvas(canvas, '<%= registration.checkInCode %>', { width: 180, margin: 1 }, function () {})
-      }
-      <% } %>
-    })()
-  </script>
 </body>
 </html>
