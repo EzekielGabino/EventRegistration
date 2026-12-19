@@ -13,8 +13,6 @@ var dashboardRouter = require("./routes/dashboard");
 var eventsRouter = require("./routes/events");
 var registrationsRouter = require("./routes/registrations");
 var adminRouter = require("./routes/admin");
-var notificationsRouter = require("./routes/notifications");
-var favoritesRouter = require("./routes/favorites");
 
 const connectdb = require("./db/connectdb");
 const seedIfNeeded = require("./db/seed");
@@ -43,8 +41,6 @@ app.use("/api/dashboard", dashboardRouter);
 app.use("/api/events", eventsRouter);
 app.use("/api/registrations", registrationsRouter);
 app.use("/api/admin", adminRouter);
-app.use("/api/notifications", notificationsRouter);
-app.use("/api/favorites", favoritesRouter);
 
 app.use(function (req, res, next) {
   next(createError(404));
@@ -55,10 +51,6 @@ app.use(function (err, req, res, next) {
   res.locals.error = req.app.get("env") === "development" ? err : {};
   res.status(err.status || 500);
   res.render("public/error");
-});
-
-app.listen(3000, function () {
-  console.log("Server listening on port 3000");
 });
 
 module.exports = app;
