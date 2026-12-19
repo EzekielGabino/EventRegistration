@@ -43,6 +43,7 @@
           App.show(msg, (result.data && result.data.message) || 'Failed to load')
           return
         }
+        App.hide(msg)
         render((result.data && result.data.notifications) || [])
       })
       .catch(function () {

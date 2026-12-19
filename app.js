@@ -13,6 +13,7 @@ var dashboardRouter = require("./routes/dashboard");
 var eventsRouter = require("./routes/events");
 var registrationsRouter = require("./routes/registrations");
 var adminRouter = require("./routes/admin");
+var notificationsRouter = require("./routes/notifications");
 
 const connectdb = require("./db/connectdb");
 const seedIfNeeded = require("./db/seed");
@@ -41,15 +42,20 @@ app.use("/api/dashboard", dashboardRouter);
 app.use("/api/events", eventsRouter);
 app.use("/api/registrations", registrationsRouter);
 app.use("/api/admin", adminRouter);
+app.use("/api/notifications", notificationsRouter);
 
 app.use(function (req, res, next) {
   next(createError(404));
 });
 
 app.use(function (err, req, res, next) {
+  var status = err.status || 500;
+  res.status(status);
+  if (req.path.indexOf("/api/") === 0 || (req.headers.accept && req.headers.accept.indexOf("application/json") !== -1)) {
+    return res.json({ message: err.message || "Request failed" });
+  }
   res.locals.message = err.message;
   res.locals.error = req.app.get("env") === "development" ? err : {};
-  res.status(err.status || 500);
   res.render("public/error");
 });
 

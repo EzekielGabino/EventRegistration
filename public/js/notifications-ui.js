@@ -21,6 +21,5 @@
   } else {
     refreshBadge()
   }
-  // light poll
   setInterval(refreshBadge, 60000)
 })()

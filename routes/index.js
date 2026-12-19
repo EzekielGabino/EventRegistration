@@ -3,9 +3,6 @@ var router = express.Router()
 var Event = require('../models/Event')
 var User = require('../models/User')
 var Registration = require('../models/Registration')
-const Favorite = require('../models/Favorite')
-const AuditLog = require('../models/AuditLog')
-const Notification = require('../models/Notification')
 var {
   loadUser,
   requirePageAuth,
@@ -223,29 +220,12 @@ router.get('/events/:id', async function (req, res) {
     var remainingSeats = Math.max(0, event.capacity - activeCount)
     var isFull = activeCount >= event.capacity
 
-    var attendees = await Registration.find({
-      eventId: event._id,
-      status: { $in: ['confirmed', 'pending', 'waitlisted'] },
-    })
-      .populate('userId', 'name avatar role')
-      .sort({ registeredAt: 1 })
-      .limit(60)
-      .lean()
-
-    var isFavorite = false
-    if (req.user) {
-      var fav = await Favorite.findOne({ userId: req.user._id, eventId: event._id }).lean()
-      isFavorite = !!fav
-    }
-
     res.render('public/event', {
       event: event,
       registration: registration,
       formatDate: formatDate,
       remainingSeats: remainingSeats,
       isFull: isFull,
-      attendees: attendees,
-      isFavorite: isFavorite,
     })
   } catch (err) {
     console.log(err)
@@ -256,50 +236,6 @@ router.get('/events/:id', async function (req, res) {
   }
 })
 
-
-
-router.get('/users/:id', async function (req, res) {
-  try {
-    var profile = await User.findById(req.params.id).select('-password').lean()
-    if (!profile) {
-      return res.status(404).render('public/error', {
-        message: 'User not found',
-        error: { status: 404 },
-      })
-    }
-    var hosted = []
-    if (profile.role === 'organizer' || profile.role === 'admin') {
-      hosted = await Event.find({
-        organizerId: profile._id,
-        status: 'published',
-      })
-        .sort({ date: 1 })
-        .limit(20)
-        .lean()
-    }
-    var joined = await Registration.find({
-      userId: profile._id,
-      status: { $in: ['confirmed', 'pending', 'waitlisted'] },
-    })
-      .populate('eventId', 'title date location status image')
-      .sort({ registeredAt: -1 })
-      .limit(20)
-      .lean()
-
-    res.render('public/profile-public', {
-      profile: profile,
-      hosted: hosted,
-      joined: joined,
-      formatDate: formatDate,
-    })
-  } catch (err) {
-    console.log(err)
-    res.status(404).render('public/error', {
-      message: 'User not found',
-      error: { status: 404 },
-    })
-  }
-})
 
 router.get('/hosts/:id', async function (req, res) {
   try {
@@ -519,6 +455,10 @@ router.get('/profile', requirePageAuth, function (req, res) {
   res.render('shared/profile')
 })
 
+router.get('/notifications', requirePageAuth, function (req, res) {
+  res.render('shared/notifications')
+})
+
 router.get('/my-registrations', requirePageAuth, async function (req, res) {
   try {
     var registrations = await Registration.find({ userId: req.user._id })
@@ -648,10 +588,7 @@ router.get(
         })
       }
       var isOwner = String(event.organizerId) === String(req.user._id)
-      var isCoHost = Array.isArray(event.coHostIds) && event.coHostIds.some(function (id) {
-        return String(id) === String(req.user._id)
-      })
-      if (!isOwner && !isCoHost && req.user.role !== 'admin') {
+      if (!isOwner && req.user.role !== 'admin') {
         return res.redirect('/organizer/events')
       }
       res.render('organizer/event-form', {
@@ -681,10 +618,7 @@ router.get(
         })
       }
       var isOwner = String(event.organizerId) === String(req.user._id)
-      var isCoHost = Array.isArray(event.coHostIds) && event.coHostIds.some(function (id) {
-        return String(id) === String(req.user._id)
-      })
-      if (!isOwner && !isCoHost && req.user.role !== 'admin') {
+      if (!isOwner && req.user.role !== 'admin') {
         return res.redirect('/organizer/events')
       }
 
@@ -749,10 +683,7 @@ router.get(
         })
       }
       var isOwner = String(event.organizerId) === String(req.user._id)
-      var isCoHost = Array.isArray(event.coHostIds) && event.coHostIds.some(function (id) {
-        return String(id) === String(req.user._id)
-      })
-      if (!isOwner && !isCoHost && req.user.role !== 'admin') {
+      if (!isOwner && req.user.role !== 'admin') {
         return res.redirect('/organizer/events')
       }
 
@@ -766,28 +697,15 @@ router.get(
       var waitlisted = 0
       var cancelled = 0
       var checkedIn = 0
-      var collected = 0
-      var outstanding = 0
-      var activeRegs = 0
       registrations.forEach(function (r) {
         if (r.status === 'confirmed') confirmed++
         else if (r.status === 'pending') pending++
         else if (r.status === 'waitlisted') waitlisted++
         else if (r.status === 'cancelled') cancelled++
         if (r.checkedIn) checkedIn++
-        if (r.status !== 'cancelled') {
-          activeRegs++
-          var amt = Number(r.amountDue) || 0
-          if (r.paymentStatus === 'paid') collected += amt
-          else if (r.paymentStatus === 'pending') outstanding += amt
-        }
       })
       var registeredCount = confirmed + pending
       var remainingSeats = Math.max(0, event.capacity - registeredCount)
-      var price = Number(event.ticketPrice) || 0
-      var currency = event.currency || 'USD'
-      var maxFees = price * (Number(event.capacity) || 0)
-      var potentialFromActive = collected + outstanding
 
       res.render('organizer/participants', {
         event: event,
@@ -800,15 +718,6 @@ router.get(
           pending: pending,
           cancelled: cancelled,
           checkedIn: checkedIn,
-        },
-        feeStats: {
-          currency: currency,
-          ticketPrice: price,
-          maxFees: maxFees,
-          collected: collected,
-          outstanding: outstanding,
-          potentialFromActive: potentialFromActive,
-          activeRegs: activeRegs,
         },
         formatDate: formatDate,
         backHref:
@@ -898,10 +807,7 @@ router.get(
         })
       }
       var isOwner = String(event.organizerId) === String(req.user._id)
-      var isCoHost = Array.isArray(event.coHostIds) && event.coHostIds.some(function (id) {
-        return String(id) === String(req.user._id)
-      })
-      if (!isOwner && !isCoHost && req.user.role !== 'admin') {
+      if (!isOwner && req.user.role !== 'admin') {
         return res.redirect('/organizer/events')
       }
 
@@ -1204,28 +1110,15 @@ router.get(
       var waitlisted = 0
       var cancelled = 0
       var checkedIn = 0
-      var collected = 0
-      var outstanding = 0
-      var activeRegs = 0
       registrations.forEach(function (r) {
         if (r.status === 'confirmed') confirmed++
         else if (r.status === 'pending') pending++
         else if (r.status === 'waitlisted') waitlisted++
         else if (r.status === 'cancelled') cancelled++
         if (r.checkedIn) checkedIn++
-        if (r.status !== 'cancelled') {
-          activeRegs++
-          var amt = Number(r.amountDue) || 0
-          if (r.paymentStatus === 'paid') collected += amt
-          else if (r.paymentStatus === 'pending') outstanding += amt
-        }
       })
       var registeredCount = confirmed + pending
       var remainingSeats = Math.max(0, event.capacity - registeredCount)
-      var price = Number(event.ticketPrice) || 0
-      var currency = event.currency || 'USD'
-      var maxFees = price * (Number(event.capacity) || 0)
-      var potentialFromActive = collected + outstanding
 
       res.render('organizer/participants', {
         event: event,
@@ -1239,15 +1132,6 @@ router.get(
           cancelled: cancelled,
           checkedIn: checkedIn,
         },
-        feeStats: {
-          currency: currency,
-          ticketPrice: price,
-          maxFees: maxFees,
-          collected: collected,
-          outstanding: outstanding,
-          potentialFromActive: potentialFromActive,
-          activeRegs: activeRegs,
-        },
         formatDate: formatDate,
         backHref: '/admin/events',
       })
@@ -1257,40 +1141,5 @@ router.get(
     }
   }
 )
-
-
-
-router.get('/notifications', requirePageAuth, function (req, res) {
-  res.render('shared/notifications')
-})
-
-router.get('/favorites', requirePageAuth, async function (req, res) {
-  try {
-    var favorites = await Favorite.find({ userId: req.user._id })
-      .sort({ createdAt: -1 })
-      .populate('eventId')
-      .lean()
-    res.render('participant/favorites', {
-      favorites: favorites.filter(function (f) { return f.eventId }),
-      formatDate: formatDate,
-    })
-  } catch (err) {
-    res.render('participant/favorites', { favorites: [], formatDate: formatDate })
-  }
-})
-
-router.get('/admin/audit', requirePageAuth, requirePageRole('admin'), async function (req, res) {
-  try {
-    var logs = await AuditLog.find({})
-      .sort({ createdAt: -1 })
-      .limit(100)
-      .populate('actorId', 'name email role')
-      .lean()
-    res.render('admin/audit', { logs: logs, formatDate: formatDate })
-  } catch (err) {
-    res.render('admin/audit', { logs: [], formatDate: formatDate, error: 'Failed to load audit log' })
-  }
-})
-
 
 module.exports = router

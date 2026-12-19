@@ -3,8 +3,8 @@ const crypto = require('crypto')
 const Event = require('../models/Event')
 const Registration = require('../models/Registration')
 const User = require('../models/User')
+const Notification = require('../models/Notification')
 const { protect, authorize } = require('../middleware/auth')
-const { notifyUser, notifyMany } = require('../utils/notify')
 
 const router = express.Router()
 
@@ -33,17 +33,17 @@ async function promoteFromWaitlist(eventId) {
   const active = await countActive(eventId)
   if (active >= event.capacity) return null
 
-  const candidate = await Registration.findOne({
+  const next = await Registration.findOne({
     eventId,
     status: 'waitlisted',
   }).sort({ registeredAt: 1 })
 
-  if (!candidate) return null
+  if (!next) return null
 
-  candidate.status = 'confirmed'
-  await candidate.save()
-  await candidate.populate('userId', 'name email')
-  return candidate
+  next.status = 'confirmed'
+  await next.save()
+  await next.populate('userId', 'name email')
+  return next
 }
 
 router.post('/check-in-by-code', protect, authorize('organizer', 'admin'), async (req, res) => {
@@ -200,14 +200,8 @@ router.post('/events/:eventId', protect, async (req, res) => {
     if (String(event.organizerId) === String(req.user._id)) {
       return res.status(400).json({ message: 'Organizers cannot register for their own event' })
     }
-
-    const deadline = event.registrationDeadline ? new Date(event.registrationDeadline) : null
-    if (deadline && !Number.isNaN(deadline.getTime()) && Date.now() > deadline.getTime()) {
+    if (new Date() > new Date(event.registrationDeadline)) {
       return res.status(400).json({ message: 'Registration deadline has passed' })
-    }
-
-    if (req.user.role === 'admin') {
-      return res.status(400).json({ message: 'Admin accounts cannot register as participants' })
     }
 
     const existing = await Registration.findOne({
@@ -223,9 +217,8 @@ router.post('/events/:eventId', protect, async (req, res) => {
     }
 
     const active = await countActive(event._id)
-    const capacity = Number(event.capacity) || 0
     let status = 'confirmed'
-    if (active >= capacity) {
+    if (active >= event.capacity) {
       status = 'waitlisted'
     }
 
@@ -234,7 +227,6 @@ router.post('/events/:eventId', protect, async (req, res) => {
     const paymentStatus = price > 0 ? 'pending' : 'not_required'
     const amountDue = price > 0 ? price : 0
 
-    // Paid tickets still get a seat (confirmed/waitlisted); payment is tracked separately
     let registration
     if (existing && existing.status === 'cancelled') {
       existing.status = status
@@ -248,7 +240,7 @@ router.post('/events/:eventId', protect, async (req, res) => {
       await existing.save()
       registration = existing
     } else {
-      registration = new Registration({
+      registration = await Registration.create({
         eventId: event._id,
         userId: req.user._id,
         status,
@@ -256,78 +248,51 @@ router.post('/events/:eventId', protect, async (req, res) => {
         paymentStatus,
         amountDue,
       })
-      ensureCheckInCode(registration)
-      await registration.save()
     }
 
     await registration.populate('eventId', 'title date location status image ticketPrice currency')
 
-    const eventTitle =
-      registration.eventId && registration.eventId.title
-        ? registration.eventId.title
-        : event.title
-
-    try {
-      await notifyUser(req.user._id, {
-        title:
-          status === 'waitlisted'
-            ? 'Waitlisted: ' + eventTitle
-            : 'Registered: ' + eventTitle,
-        body:
-          status === 'waitlisted'
-            ? 'You are on the waitlist. We will notify you if a seat opens.'
-            : 'Your registration is ' + status + '.',
-        link: '/registrations/' + registration._id + '/confirmation',
-        type: status === 'waitlisted' ? 'waitlist' : 'registration',
-        meta: { eventId: String(event._id), registrationId: String(registration._id) },
+    var eventTitle = registration.eventId && registration.eventId.title
+      ? registration.eventId.title
+      : 'an event'
+    if (status === 'waitlisted') {
+      await Notification.notify(req.user._id, {
+        title: 'Added to waitlist',
+        body: 'You are on the waitlist for ' + eventTitle + '.',
+        link: '/my-registrations',
+        type: 'waitlist',
+        meta: { registrationId: registration._id, eventId: event._id },
       })
-      if (event.organizerId) {
-        await notifyUser(event.organizerId, {
-          title: 'New registration: ' + eventTitle,
-          body: (req.user.name || 'A participant') + ' registered (' + status + ').',
-          link: '/organizer/events/' + event._id + '/participants',
-          type: 'registration',
-        })
-      }
-    } catch (nerr) {
-      console.log('notify on register', nerr && nerr.message)
+    } else {
+      await Notification.notify(req.user._id, {
+        title: 'Registration confirmed',
+        body: 'You are registered for ' + eventTitle + '.',
+        link: '/my-registrations',
+        type: 'registration',
+        meta: { registrationId: registration._id, eventId: event._id },
+      })
     }
 
     res.status(201).json({
       message:
         status === 'waitlisted'
           ? 'Event is full. You are on the waitlist.'
-          : price > 0
-            ? 'Registered. Ticket payment is pending (pay at door or as instructed).'
-            : 'Registration confirmed.',
+          : 'Registration confirmed.',
       confirmation: {
         status: registration.status,
-        paymentStatus: registration.paymentStatus,
-        eventTitle: eventTitle,
+        eventTitle: registration.eventId.title,
         registeredAt: registration.registeredAt,
         checkInCode: registration.checkInCode,
         registrationId: registration._id,
       },
-      registration: {
-        _id: registration._id,
-        status: registration.status,
-        paymentStatus: registration.paymentStatus,
-        checkInCode: registration.checkInCode,
-        notes: registration.notes,
-        registeredAt: registration.registeredAt,
-        eventId: registration.eventId,
-      },
+      registration,
     })
   } catch (err) {
     if (err && err.code === 11000) {
       return res.status(409).json({ message: 'Already registered' })
     }
-    console.log('Registration error:', err)
-    const detail =
-      err && err.message
-        ? String(err.message).slice(0, 200)
-        : 'Registration failed'
-    res.status(500).json({ message: detail })
+    console.log(err)
+    res.status(500).json({ message: 'Registration failed' })
   }
 })
 
@@ -477,9 +442,38 @@ router.patch('/:id/status', protect, authorize('organizer', 'admin'), async (req
     await registration.populate('userId', 'name email phone avatar')
     await registration.populate('eventId', 'title')
 
+    var statusTitle = {
+      pending: 'Registration pending',
+      confirmed: 'Registration confirmed',
+      cancelled: 'Registration cancelled',
+      waitlisted: 'Moved to waitlist',
+    }
+    var statusBody = {
+      pending: 'Your registration for ' + event.title + ' is pending review.',
+      confirmed: 'Your registration for ' + event.title + ' is confirmed.',
+      cancelled: 'Your registration for ' + event.title + ' was cancelled.',
+      waitlisted: 'You were moved to the waitlist for ' + event.title + '.',
+    }
+    await Notification.notify(registration.userId._id || registration.userId, {
+      title: statusTitle[status] || 'Registration updated',
+      body: statusBody[status] || 'Your registration status changed.',
+      link: '/my-registrations',
+      type: status === 'waitlisted' ? 'waitlist' : 'registration',
+      meta: { registrationId: registration._id, eventId: event._id, status: status },
+    })
+
     let promoted = null
     if (status === 'cancelled' && wasActive) {
       promoted = await promoteFromWaitlist(event._id)
+      if (promoted) {
+        await Notification.notify(promoted.userId._id || promoted.userId, {
+          title: 'Promoted from waitlist',
+          body: 'A seat opened up. You are now registered for ' + event.title + '.',
+          link: '/my-registrations',
+          type: 'waitlist',
+          meta: { registrationId: promoted._id, eventId: event._id },
+        })
+      }
     }
 
     res.json({
